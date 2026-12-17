@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Repository-wide Maven settings, passed as global settings through .mvn/maven.config, so the personal
+  ~/.m2/settings.xml stays in force and takes precedence. This file holds no token.
+
+  Every artifact of the product is resolved from the GitHub Packages registry of the organisation plan-marshall,
+  which answers no anonymous request. The server "plan-marshall" below reads the workflow token in CI. On a
+  developer machine a <server> with the same id in ~/.m2/settings.xml replaces it
+  (plan-marshall-documentation: doc/developer/registry-setup.adoc).
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <servers>
+        <server>
+            <id>plan-marshall</id>
+            <username>${env.GITHUB_ACTOR}</username>
+            <password>${env.GITHUB_TOKEN}</password>
+        </server>
+    </servers>
+    <profiles>
+        <profile>
+            <id>plan-marshall</id>
+            <repositories>
+                <!-- Asked first, and only for the coordinates of the product (.mvn/rrf/groupId-plan-marshall.txt), so
+                     that an artifact of the product is found here before any other repository is asked -->
+                <repository>
+                    <id>plan-marshall</id>
+                    <url>https://maven.pkg.github.com/plan-marshall/*</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>true</enabled>
+                        <updatePolicy>always</updatePolicy>
+                    </snapshots>
+                </repository>
+                <!-- Asked second: everything that is not a coordinate of the product -->
+                <repository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+        </profile>
+        <!-- Route A of the git-core SNAPSHOT (PLAN-PV-10): the Central snapshot repository
+             for de.cuioss, and for nothing else.
+
+             Two facts decide this shape and are not style. (1) It is a profile of its own and not a repository of
+             the profile "plan-marshall" above: a developer's ~/.m2/settings.xml that defines a profile of the same
+             id replaces the global one wholesale, so a repository added to that id is dropped silently on such a
+             machine. (2) The id is "sonatype-snapshots", the id pm-mcp-parent declares with releases and snapshots
+             both switched off: a settings entry of the same id overrides the parent's disabled one, and
+             .mvn/rrf/groupId-sonatype-snapshots.txt then restricts it to de.cuioss without a new filter file. A
+             de.planmarshall coordinate is never asked of it, because the group id filter allows de.cuioss only.
+             The decision is ADR provider-git/017. -->
+        <profile>
+            <id>cuioss-snapshots</id>
+            <repositories>
+                <repository>
+                    <id>sonatype-snapshots</id>
+                    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+                    <releases>
+                        <enabled>false</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>true</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+        </profile>
+    </profiles>
+    <activeProfiles>
+        <activeProfile>plan-marshall</activeProfile>
+        <activeProfile>cuioss-snapshots</activeProfile>
+    </activeProfiles>
+</settings>

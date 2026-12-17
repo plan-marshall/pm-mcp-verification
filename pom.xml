@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!-- Resolved from the package registry of the organisation plan-marshall (.mvn/settings.xml). It holds the
+         Java release, the licence, the quality-gate recipes, the managed third-party versions, the plugin
+         management, and the deployment target with the build check that guards it. -->
+    <parent>
+        <groupId>de.planmarshall</groupId>
+        <artifactId>pm-mcp-parent</artifactId>
+        <version>0.1.2</version>
+        <relativePath />
+    </parent>
+    <artifactId>pm-mcp-verification</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>pm-mcp-verification</name>
+    <description>The verification tool of plan-marshall-mcp with its data: the import of the public sets of the model
+        verification corpus, their manifests and overlays, and the attribution of their holders. It deploys nothing
+        and no repository depends on it.
+    </description>
+    <url>https://github.com/plan-marshall/pm-mcp-verification/</url>
+    <!-- Restated: the licence URL of the parent names the parent's repository. -->
+    <licenses>
+        <license>
+            <name>Proprietary - all rights reserved</name>
+            <url>https://github.com/plan-marshall/pm-mcp-verification/blob/main/LICENSE.md</url>
+            <distribution>manual</distribution>
+        </license>
+    </licenses>
+    <modules>
+        <module>pm-corpus-sources</module>
+    </modules>
+    <scm>
+        <url>https://github.com/plan-marshall/pm-mcp-verification/</url>
+        <connection>
+            scm:git:https://github.com/plan-marshall/pm-mcp-verification.git
+        </connection>
+        <developerConnection>
+            scm:git:https://github.com/plan-marshall/pm-mcp-verification/
+        </developerConnection>
+        <tag>HEAD</tag>
+    </scm>
+    <issueManagement>
+        <url>https://github.com/plan-marshall/pm-mcp-verification/issues</url>
+        <system>GitHub Issues</system>
+    </issueManagement>
+
+    <properties>
+        <!-- The repository of this POM: the parent's enforcer rule fails without it. Nothing of this repository is
+             deployed (.github/project.yml: no snapshot deploy), so the deployment target it names is never used. -->
+        <pm.repository>pm-mcp-verification</pm.repository>
+        <!-- pm-core of pm-mcp-core, resolved from the organisation registry: always the latest SNAPSHOT, it is
+             never released. -->
+        <version.pm-mcp-core>0.1.0-SNAPSHOT</version.pm-mcp-core>
+        <!-- git-core of git-document-repository, the shared JGit foundation the git fetch of a source stands on. It
+             is a SNAPSHOT because the library has no release yet; route A of .mvn/settings.xml (profile
+             cuioss-snapshots) resolves it from the Central snapshot repository. -->
+        <version.git-document-repository>0.1.0-SNAPSHOT</version.git-document-repository>
+        <!-- The dependency rule of a module that holds the import; switched on in its POM -->
+        <pm.guard.corpus-sources.skip>true</pm.guard.corpus-sources.skip>
+        <!-- The JSON Schema validator (draft 2020-12) the schema tests validate the codecs' documents with; not
+             managed by the parent. -->
+        <version.json-schema-validator>3.0.9</version.json-schema-validator>
+        <!-- java:S4032 ("Remove this package") reports on a package-info.java that holds no type. The Module
+             Structure Specification requires every package to exist with its package-info.java, so the rule is
+             ignored for those files only. -->
+        <!-- java:S4449 ("annotate the parameter with @javax.annotation.Nullable") checks only the javax annotation;
+             the null contract is JSpecify org.jspecify.annotations.Nullable, so the rule is ignored for every Java
+             source. -->
+        <sonar.issue.ignore.multicriteria>e1,e2</sonar.issue.ignore.multicriteria>
+        <sonar.issue.ignore.multicriteria.e1.ruleKey>java:S4032</sonar.issue.ignore.multicriteria.e1.ruleKey>
+        <sonar.issue.ignore.multicriteria.e1.resourceKey>**/package-info.java</sonar.issue.ignore.multicriteria.e1.resourceKey>
+        <sonar.issue.ignore.multicriteria.e2.ruleKey>java:S4449</sonar.issue.ignore.multicriteria.e2.ruleKey>
+        <sonar.issue.ignore.multicriteria.e2.resourceKey>**/*.java</sonar.issue.ignore.multicriteria.e2.resourceKey>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>de.planmarshall</groupId>
+                <artifactId>pm-core</artifactId>
+                <version>${version.pm-mcp-core}</version>
+            </dependency>
+            <!-- The `tests` classifier of pm-core: its generators, the routing helper of the HTTP tests, the schema
+                 loader and the assertion-message scanner. A test-jar dependency is a dependency type of its own, so
+                 it needs an entry of its own; the version stays here, never in the consuming POM. -->
+            <dependency>
+                <groupId>de.planmarshall</groupId>
+                <artifactId>pm-core</artifactId>
+                <version>${version.pm-mcp-core}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>de.cuioss</groupId>
+                <artifactId>git-core</artifactId>
+                <version>${version.git-document-repository}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- One test JVM per module instead of one per test class: pm-mcp-parent sets reuseForks to false,
+                     which starts a fresh JVM for every test class one after the other. The other settings of the
+                     parent stay as they are. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <reuseForks>true</reuseForks>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!-- The dependency rules of this repository -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <!-- Every module: plain Java. No Quarkus, CDI, Vert.x or MCP library, and no module of a later
+                         repository in the artifact flow: this repository comes after pm-mcp-core and is consumed by
+                         none. -->
+                    <execution>
+                        <id>no-framework-no-later-repository</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>io.quarkus:*</exclude>
+                                        <exclude>io.quarkiverse.*:*</exclude>
+                                        <exclude>io.vertx:*</exclude>
+                                        <exclude>jakarta.enterprise:*</exclude>
+                                        <exclude>jakarta.inject:*</exclude>
+                                        <exclude>de.planmarshall:pm-mcp-server</exclude>
+                                        <exclude>de.planmarshall:pm-exec</exclude>
+                                        <exclude>de.planmarshall:pm-relay</exclude>
+                                        <exclude>de.planmarshall:pm-operator</exclude>
+                                    </excludes>
+                                    <message>A module of pm-mcp-verification never depends on Quarkus, CDI, Vert.x or an MCP library, nor on the assembly or a client binary module.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <!-- pm-corpus-sources: pm-core and pm-api alone among the modules of the product. Switched on in
+                         its POM. -->
+                    <execution>
+                        <id>corpus-sources</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${pm.guard.corpus-sources.skip}</skip>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>de.planmarshall:*</exclude>
+                                    </excludes>
+                                    <includes>
+                                        <include>de.planmarshall:pm-core</include>
+                                        <include>de.planmarshall:pm-api</include>
+                                    </includes>
+                                    <message>pm-corpus-sources depends on pm-core and pm-api alone among the modules of the product.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

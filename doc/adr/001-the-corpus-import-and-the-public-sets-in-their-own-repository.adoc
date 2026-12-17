@@ -1,0 +1,92 @@
+= ADR 001: The Corpus Import and the Public Sets Live in Their Own Repository
+:nofooter:
+
+== Status
+
+Accepted; supersedes ADR 036 of `pm-mcp-core` (`doc/adr/036-corpus-import-in-an-unshipped-module.adoc`)
+
+== Date
+
+2026-12-17
+
+== Context
+
+The model verification corpus has its own part, written for it, and items generated from public datasets that are
+fetched at the commits their manifests pin (PM-WORK-6). ADR 036 of `pm-mcp-core` put the import in the unshipped module
+`pm-corpus-sources` of that repository and left the manifests, the overlays and the attribution of the public sets in
+`test/model/verification/` of `plan-marshall-mcp`, where the corpus test of the profile `corpus` ran them. The import
+and its data were therefore split over two repositories, one of which is the engine and the other the release
+assembly, although only the verification of the project's own development reads them. A public dataset may hold
+malicious or adversarial text: no operator's machine fetches or holds one, and no release contains one.
+
+== Decision
+
+* The repository `pm-mcp-verification` holds the import and the data of the public sets: the module
+  `pm-corpus-sources` (package `de.planmarshall.corpus.sources`, moved from `pm-mcp-core`) and the directory `corpus/`
+  with `sources/<name>/manifest.json` and `overlay.json` of every public set, `ATTRIBUTION.md` and the item schema.
+  The repository deploys nothing and no repository depends on it; it comes after `pm-mcp-core` in the artifact flow,
+  because it reads the item format and the validator of `pm-core`.
+* No third-party text is stored: a set is a manifest and an overlay, its rows are fetched into a cache outside the
+  repository at the pinned commit and checked against the hash. `SourceValidator` refuses a file below the corpus root
+  whose hash equals a pinned file, and `RepositoryHoldsNoSourceFileTest` refuses one anywhere in the repository.
+* The corpus test `CorpusSourcesTest` (moved from `plan-marshall-mcp`) is a test of `pm-corpus-sources`, tagged
+  `corpus` and run by the Maven profile `corpus` only. The workflow `corpus-sources.yml` runs it by hand and once a
+  week; it is never a required check, because it needs the hosts of the sets. The manifests, the overlays and the
+  attribution are validated without a fetch by every build (`CorpusRootValidationTest`).
+* The corpus root of the validator and the import is the directory `corpus/`, not the root of the repository: the
+  validator reads every JSON file below its root outside `schema/`, `context/` and `sources/` as an item, and the root
+  of this repository holds the POMs, the schemas of the module's codecs and the build output. The directory holds
+  `sources/`, `ATTRIBUTION.md` and `schema/` and no item.
+* The item schema `corpus/schema/verification-item.schema.json` is a copy of the one the corpus's own items are
+  validated with: the validator checks the generated items against it, and `pm-corpus` of `pm-mcp-core`, which will own
+  the schema, does not exist yet. The two copies are byte for byte equal at the commit named below; keeping them equal is
+  an open question of the project (`doc/discussions/open-questions.adoc` of `plan-marshall-documentation`).
+* Visibility and licence are those of the other code repositories of the organisation: public now and private later,
+  `LicenseRef-Proprietary`.
+
+Moved without history, each part from the last commit of its old place:
+
+[cols="2,3,3",options="header"]
+|===
+|Part |From |At the commit
+
+|`pm-corpus-sources`: code, tests, `README.adoc`, developer guide, ADRs 002, 003 and 006, log holder, listing
+|`pm-mcp-core`, `pm-corpus-sources/` and `doc/log-messages/pm-corpus-sources.adoc`
+|`c1bbb979e9eae99d41c4824b387b6bbae00e0ce4` (last change of the path: `9eeaa3b7f51a65d0f37f3315ea54222f41bc818a`)
+
+|`corpus/sources/`, `corpus/ATTRIBUTION.md`, `corpus/schema/`
+|`plan-marshall-mcp`, `test/model/verification/sources/`, `ATTRIBUTION.md` and `schema/`
+|`21033d71d089bd02b8368a0dc95534ee46a44848`
+
+|`CorpusSourcesTest`
+|`plan-marshall-mcp`, `pm-mcp-server/src/test/java/de/planmarshall/mcp/server/corpus/CorpusSourcesTest.java`
+|`21033d71d089bd02b8368a0dc95534ee46a44848`
+|===
+
+The copies in the old places stay until the pull requests that delete them merge.
+
+== Alternatives Considered
+
+1. *The import and the sets stay where they are.* Not taken: the verification of a release is one tool with its data,
+   and the two homes made a change of a manifest and a change of the import two pull requests in two repositories.
+2. *The corpus root is the root of the repository.* Not taken: the validator would read the JSON files of the build as
+   items.
+3. *The item schema is read from `pm-corpus`.* Not taken yet: the module does not exist while this repository is set
+   up; the schema is copied until it does.
+
+== Consequences
+
+* `pm-mcp-core` deletes `pm-corpus-sources`, its enforcer execution `corpus-sources` and its rows in
+  `doc/LogMessages.adoc`, and marks ADR 036 superseded by this ADR; `plan-marshall-mcp` deletes the sources, the
+  attribution, `CorpusSourcesTest`, the profile `corpus` and the test-scope dependency.
+* The enforcer execution `corpus-sources` of the root POM holds the dependency rule of the module: `pm-core` and
+  `pm-api` alone among the modules of the product.
+* The runs that measure the shipped prompts and defaults, the inert pairs and the further public sets are added to this
+  repository with the milestones that need them.
+
+== Source
+
+* Plan `verification-data-repository` of `plan-marshall-documentation` (`doc/discussions/verification-data-repository.adoc`),
+  step 2
+* Model Work Specification § Corpus Sources
+* Developer documentation: link:../../pm-corpus-sources/doc/developer/corpus-sources.adoc[`corpus-sources.adoc`]

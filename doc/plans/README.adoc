@@ -1,0 +1,18 @@
+= Work Packages of `pm-mcp-verification`
+:toc: left
+:toclevels: 2
+:nofooter:
+
+One file per work package and this index. How the work is planned, what a package file holds, when a package is ready, and what happens to a package when it is done are stated only in link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work]. The links assume the repositories checked out beside each other; they do not resolve in the web view of a single repository.
+
+The modules of this repository are listed only in the link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification]; each package file names where it lands.
+
+[#packages]
+== Packages
+
+The status of a package is `open`, `blocked`, `done` or `dropped`; a `dropped` row names its reason. Dependencies are named by package id, a package of another repository as `<repository>` / `<id>`.
+
+[cols="3,4,1,3,2",options="header"]
+|===
+|Package |Deliverable |Status |Depends on |Serves
+|===
