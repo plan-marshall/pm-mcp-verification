@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/cuioss/cuioss-organization/main/.github/actions/read-project-config/schema.json
+name: pm-mcp-verification
+description: The verification tool of plan-marshall-mcp with its data
+
+# Nothing of this repository is deployed or released: no module is consumed by another repository.
+release:
+  current-version: 0.1.0
+  next-version: 0.1.0-SNAPSHOT
+  create-github-release: false
+
+maven-build:
+  java-versions: '["25","27"]'
+  java-version: '25'
+  # The parent POM and pm-core are resolved from the organisation registry, which answers no anonymous request: every
+  # Maven step gets the workflow token, which the server of .mvn/settings.xml reads.
+  github-token-env: true
+  # No snapshot deploy: this repository deploys nothing.
+  enable-snapshot-deploy: false
+  maven-profiles-snapshot: ''
+  maven-profiles-release: ''
+  npm-cache: false
+  # The docs-only skip of the reusable workflows stays on. `**/src/**` counts every source tree as code; the data of
+  # the corpus (`corpus/**`, manifests, overlays and the attribution) is read by the validation test, so it counts as
+  # code too. Every other documentation file matches the default ignore list and skips the build.
+  paths-code-extra:
+    - 'corpus/**'
+    - '**/src/**'
+
+# The project of the SonarCloud organisation plan-marshall; its Automatic Analysis is off, the CI build analyses.
+sonar:
+  project-key: plan-marshall_pm-mcp-verification
+  enabled: true
+  skip-on-dependabot: true
+  # The analysis runs in the Java 25 build leg: no separate sonar-build job that checks out and builds a second time.
+  run-in-build: true
+
+pages:
+  reference: pm-mcp-verification
+  deploy-at-release: false
+
+github-automation:
+  auto-merge-build-versions: true

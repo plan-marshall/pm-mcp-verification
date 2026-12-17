@@ -1,0 +1,50 @@
+= `pm-corpus-sources`
+:nofooter:
+
+`pm-corpus-sources` holds the import of the public sources of the model verification corpus: the source manifests and
+overlays, the fetch of a source at its pinned commit over git or HTTPS with the Git LFS download, the hash checks, the
+generation of the imported items and the validation of the sources. Only the verification of the project's own
+development runs it: a public dataset may hold malicious or adversarial text, so no operator's machine fetches or holds
+one, no release contains one, and no repository depends on this module
+(link:../doc/adr/001-the-corpus-import-and-the-public-sets-in-their-own-repository.adoc[ADR 001]). What the module may
+depend on is stated in the
+https://github.com/plan-marshall/plan-marshall-documentation/blob/main/doc/specification/module-structure.adoc[Module Structure Specification];
+the enforcer execution `corpus-sources` of the root POM lets it depend on `pm-core` and `pm-api` alone among the
+modules of the product.
+
+== Packages
+
+Each line is the first sentence of the package's `package-info.java`.
+
+* `de.planmarshall.corpus.sources`: the import of the public corpus sources (PM-WORK-6): the manifest and overlay of a pinned source, its fetch over git or HTTPS, the verification of every file against its pinned hash, the generation of items in the imported format and the validation of the sources beside the corpus's own items.
+* `log`: the log message holder of the module, `CorpusSourcesLogMessages` with the prefix `PM_CORPUS_SOURCES`.
+
+The item format, its codec and schema and the validator of the corpus's own items are in `pm-core` of
+`pm-mcp-core`, package `role.corpus`; the schemas of the two source formats are in
+`src/main/resources/de/planmarshall/corpus/sources/`.
+
+== Null Contract
+
+The packages are `@NullMarked`. A field, parameter or record component whose value may be absent is `@Nullable T`;
+absence a method returns is `Optional<T>`.
+
+== Build and Test
+
+Run from the root of the repository:
+
+* Tests: `./mvnw test -pl pm-corpus-sources -am`
+* The corpus test against the real datasets: `./mvnw verify -Pcorpus` (needs the hosts of the sets; the workflow
+  `.github/workflows/corpus-sources.yml` runs it by hand and once a week)
+
+The tests of every build need no network: the git fetch runs against fixture repositories the tests create on disk, the
+HTTPS and Git LFS fetches against the mock web server of `cui-test-mockwebserver-junit5`.
+`CorpusRootValidationTest` validates the corpus root `corpus/` of the repository, which the build names with
+`pm.corpus.root`, and `RepositoryHoldsNoSourceFileTest` checks that the repository stores no file of a set.
+
+== Developer Documentation
+
+* link:doc/developer/corpus-sources.adoc[Corpus Sources (`corpus.sources`)]
+
+== ADRs
+
+* link:doc/adr/corpus-sources/[`doc/adr/corpus-sources/`]: the row readers, the verdict of an import and the source fetch kind, numbers 002, 003 and 006 kept from `pm-core`'s `core-role-corpus`.

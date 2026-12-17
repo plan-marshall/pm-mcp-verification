@@ -1,0 +1,15 @@
+= Log Messages
+:toc: left
+:toclevels: 3
+:nofooter:
+
+Every module that logs has one holder of its messages, in its own `log` package and with its own prefix. A module logs only through its own holder and that of `pm-core`.
+Identifier ranges in every holder: INFO 001-099, WARN 100-199, ERROR 200-299; a new message takes the next free identifier of its level.
+
+The tables below are generated from the holders: each states the identifier and the template of every record, and nothing a change to a holder would leave stale. What a record is for, and which component logs it, is the Javadoc of the record; the holder link of each section leads to it. The listing of a holder is a committed file below `doc/`, and the holder's test compares it byte for byte with a fresh generation.
+
+== `pm-corpus-sources`: `CorpusSourcesLogMessages` (`PM_CORPUS_SOURCES`)
+
+Holder: `de.planmarshall.corpus.sources.log.CorpusSourcesLogMessages`. The purpose and component of each record are its Javadoc in link:../pm-corpus-sources/src/main/java/de/planmarshall/corpus/sources/log/CorpusSourcesLogMessages.java[`CorpusSourcesLogMessages`].
+
+include::log-messages/pm-corpus-sources.adoc[]

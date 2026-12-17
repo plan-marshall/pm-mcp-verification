@@ -1,0 +1,28 @@
+# The corpus test: imports every public set of the model verification corpus from its host at the pinned commit,
+# checks every file against its SHA-256, generates the items and validates them. It needs the hosts of the sets, so it
+# is never a required check: it runs by hand and once a week, and a vanished or changed set shows as a failed run.
+# The run reads fetched text as data only (a manifest pins it, nothing of it is stored here).
+name: Corpus Sources
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  corpus-sources:
+    uses: cuioss/cuioss-organization/.github/workflows/reusable-maven-integration-tests.yml@62f33838540c8f837a66de6c3d0dd644c0f3d5da # v0.47.0
+    with:
+      report-name: corpus-sources
+      maven-args-input: |
+        verify -Pcorpus
+      reports-folder: |
+        pm-corpus-sources/target/surefire-reports
+      # The scheduled and manual runs have no diff to test for documents only.
+      skip-on-docs-only: false
+      # The report upload publishes to cuioss.github.io with the cuioss release App, which this organisation neither
+      # has nor uses; the reports stay available as the run's artifact.
+      deploy-reports: false
