@@ -15,9 +15,9 @@ The status of a package is `open`, `blocked`, `done` or `dropped`; a `dropped` r
 [cols="3,4,1,3,2",options="header"]
 |===
 |Package |Deliverable |Status |Depends on |Serves
-|link:question-loop-measurement-here.adoc[`question-loop-measurement-here`]
+|`question-loop-measurement-here`
 |The question-loop measurement moved from `pm-e2e` of `plan-marshall-mcp` into a module `pm-question-loop` here, reading the corpus cache of this repository; its follow-up package moved with it; the documents and the epic `question-loop-corrections` told
-|`open`
+|`done`
 |nothing
 |the measurements that use the public sets
 |link:question-loop-follow-up.adoc[`question-loop-follow-up`]

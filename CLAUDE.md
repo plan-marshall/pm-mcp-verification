@@ -8,8 +8,9 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 sets of the model verification corpus (`pm-corpus-sources`) and their data in `corpus/` (the manifests and overlays of
 the sets, `ATTRIBUTION.md`, the item schema), and the question-loop measurement (`pm-question-loop`), which measures
 with real harnesses how a worker asks and continues and reads the items the import generates. It deploys nothing, and
-no repository depends on it. The corpus's own items that a release ships are in `pm-mcp-core`; the daemon assembly and the release are in `plan-marshall/plan-marshall-mcp`;
-the client contract and the client binaries in `plan-marshall/pm-mcp-clients`.
+no repository depends on it. The corpus's own items that a release ships are in `pm-mcp-core`; the daemon assembly and
+the release are in `plan-marshall/plan-marshall-mcp`; the client contract and the client binaries in
+`plan-marshall/pm-mcp-clients`.
 
 The only listing of the repositories, the modules, their responsibilities and allowed dependencies is the Module
 Structure Specification of the product (`doc/specification/module-structure.adoc` in
