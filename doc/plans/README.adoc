@@ -15,6 +15,11 @@ The status of a package is `open`, `blocked`, `done` or `dropped`; a `dropped` r
 [cols="3,4,1,3,2",options="header"]
 |===
 |Package |Deliverable |Status |Depends on |Serves
+|link:links-and-linux-launch.adoc[`links-and-linux-launch`]
+|The question-loop driver launches workers on Linux as the runtime does; no broken link in `pm-mcp-core` and `plan-marshall-documentation`, and `trace.py` counting no test fixture
+|`open`
+|nothing
+|the measurements that use the public sets; the link check
 |`question-loop-measurement-here`
 |The question-loop measurement moved from `pm-e2e` of `plan-marshall-mcp` into a module `pm-question-loop` here, reading the corpus cache of this repository; its follow-up package moved with it; the documents and the epic `question-loop-corrections` told
 |`done`
