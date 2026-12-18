@@ -21,6 +21,9 @@ against on the project's development machine lives here, never in a release and 
   `ATTRIBUTION.md` names the holders and the licence of each set. No third-party text is stored.
 * [`pm-corpus-sources`](pm-corpus-sources/README.adoc): the import. It fetches each set at its pin into a cache outside
   the repository, checks the hashes, generates the items and validates them.
+* [`pm-question-loop`](pm-question-loop/README.adoc): the question-loop measurement. It measures with real harnesses
+  how a worker asks and continues, against its own stub MCP server, reads the items that the import generates and starts
+  the workers through `pm-exec`. A build runs only its deterministic tests and starts no harness.
 
 The corpus's own items, which a release ships, are not part of this repository; the measurement of the shipped prompts
 and defaults on released binaries will be added here with the milestone that needs it.
@@ -36,6 +39,7 @@ The requirements, use cases, roadmap, shared specifications and user documentati
 * [Architecture Decision Records](doc/adr/README.adoc) — the ADR index of the repository
 * [Work Packages](doc/plans/README.adoc) — the work-package index and its package files
 * [`pm-corpus-sources`](pm-corpus-sources/README.adoc) — the module, its developer documentation and its ADRs
+* [`pm-question-loop`](pm-question-loop/README.adoc) — the module and its developer guide
 
 The listing of the repositories and modules lives only in the
 [Module Structure Specification](https://github.com/plan-marshall/plan-marshall-documentation/blob/main/doc/specification/module-structure.adoc)
@@ -49,6 +53,13 @@ of plan-marshall-documentation.
 ./mvnw verify                  # Full verify
 ./mvnw verify -Pcoverage       # Coverage (minimum 80% instruction and branch coverage per module)
 ./mvnw verify -Pcorpus         # The corpus test against the real datasets (needs their hosts)
+```
+
+The question-loop measurement starts real harnesses only when a run names its gate property (see
+[`pm-question-loop`](pm-question-loop/README.adoc)); no build does:
+
+```bash
+./mvnw test -pl pm-question-loop -am   # The deterministic tests of the measurement, without a harness
 ```
 
 The corpus test runs by hand and once a week in the workflow `corpus-sources.yml`; it is never a required check.

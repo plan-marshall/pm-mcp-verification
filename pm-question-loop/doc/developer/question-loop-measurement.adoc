@@ -1,0 +1,257 @@
+= The Question-Loop Measurement
+:toc: left
+:toclevels: 2
+:toc-title: Table of Contents
+:nofooter:
+
+:docs: ../../../../plan-marshall-documentation/doc
+:req: {docs}/requirements
+:spec: {docs}/specification
+
+link:../../README.adoc[`pm-question-loop`] » The Question-Loop Measurement
+
+== What It Is and Where It Is Kept
+_Requirements: link:{req}/02-workflow.adoc#PM-WF-12[PM-WF-12], link:{req}/02-workflow.adoc#PM-WF-18[PM-WF-18], link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2], link:{req}/16-model-work.adoc#PM-WORK-4[PM-WORK-4]_
+
+The question-loop measurement covers the loop a worker's question runs through on real harnesses: a harness asks, the server carries the question to the operator or to a quorum, and the work goes on with the answer, by a hold, by a resumed session, or by a new task with `facts.answers`. Its results are the rows Q1 to Q7 and R1 to R4 of the link:{spec}/evaluation.adoc#results[Evaluation Reference], with their method, scale and limits there. This document describes the code that measures them and what was learned to work with each harness, so that the stage `resumability` of the profile verification and the fixture harness of the worker integration tests can start from it.
+
+The code is maintained on `main` of `pm-mcp-verification`, in the test sources of the module `pm-question-loop` (link:../../src/test/java/de/planmarshall/verification/question[`pm-question-loop/src/test/java/de/planmarshall/verification/question`]); it was moved there from `pm-e2e` of `plan-marshall-mcp` (link:../../../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[repository ADR 002]). It is test code: no class of it is part of a shipped artifact, and a normal build runs only its deterministic tests (<<the-gate>>). It uses no class of the daemon, of `pm-mcp-core` or of `plan-marshall-mcp`: it needs Jackson, JUnit, `pm-exec` of `pm-mcp-clients`, and the items that `pm-corpus-sources` generates into its cache. Its packages:
+
+[cols="1,1,3", options="header"]
+|===
+|Package |Class |What it does
+
+|`de.planmarshall.verification.question.stub`
+|`QuestionStub`
+|The stub MCP server: `pm_wait`, `pm_state`, `pm_do`, the task protocol with leases per generation, the question links, question records on disk, `facts.answers`, and the event log every figure is computed from.
+
+|
+|`StubRelay`
+|The worker's MCP server as its harness starts it: forwards newline-delimited JSON-RPC between the harness and the stub's Unix socket after a first line with the worker's identity, role, generation, and harness, and logs every line harness-side with its arrival time.
+
+|`de.planmarshall.verification.question.driver`
+|`QuestionDriver`
+|Starts the workers headless through `pm-exec`, answers on the operator's behalf, resumes stored sessions, restarts the stub, injects the faults, supervises the answer acknowledgement with each harness's values, and classifies how each generation ended.
+
+|
+|`Host`
+|The values of each harness's harness profile: the argv of a fresh, a resumed, and a model-bound launch, where the session id comes from, the acknowledgement deadline or silence limit, the cut setting, and the resolution of the harness's executable.
+
+|
+|`Fault`
+|The faults of R3 with their placement rules, their continuation form and hold, selected by `-Dpm.experiment.r3.faults`.
+
+|`de.planmarshall.verification.question.fixture`
+|`QuestionFixtures`
+|The loop tasks, generated at run time from the corpus cache, the probe, and the scenario recipes; the forcing texts; the composition of an operator answer.
+
+|`de.planmarshall.verification.question.result`
+|`QuestionResults`
+|The pass criteria of the work package (link:{spec}/evaluation.adoc[Evaluation Reference]); the figures per item, harness, model, form, and continuation; the verdicts; the bookkeeping of the invocations and the target of a result.
+
+|
+|`Scale`
+|The revised scale: runs per group, the extension of a disagreeing group, the sequential Q5 bounds, the longest-first durations of R1 and R2, and the verdict statement with its run count and client version.
+
+|
+|`RunView`, `RunReadings`
+|One run as the evaluation reads it (its record, stub events, question records, and worker outputs), and what it shows: how its generations ended, whether it follows the reference, whether it read the canary again, its time and tokens.
+
+|
+|`ResultLimits`
+|The limits of a result, from the union of the invocations it aggregates; no limit changes a verdict.
+
+|
+|`AnswerAudit`
+|How each operator answer was composed, recorded per run, and the audit over stored runs that no answer contradicts itself.
+
+|
+|`QuestionEvidence`
+|The persistent root of the stub logs, the store directory of every invocation (<<evidence-store>>), and the relocation of stub logs recorded under the temporary directory.
+
+|`de.planmarshall.verification.question`
+|`QuestionLoopMeasurement`
+|The JUnit entry that runs one item, disabled unless `-Dpm.experiment.question=<item>` is set; its class documentation lists every run property with its default.
+
+|
+|`QuestionReaggregation`
+|Writes one item's result again from its existing records, without a run (`-Dpm.experiment.reaggregate=<item>`); beside it the answer audit (`-Dpm.experiment.answer-audit=true`) and the relocation of stub logs (`-Dpm.experiment.relocate=<invocation>,...`).
+
+|
+|`HostLaunchSmokeTest`
+|The launch check of one harness (<<smoke-check>>).
+
+|
+|`MeasurementGateTest`
+|Proves the gate: without its properties no measurement, re-aggregation, or smoke check runs and no process is started.
+|===
+
+Every class but the smoke check and the gate test has its deterministic test beside it (`QuestionStubTest`, `QuestionDriverTest`, `QuestionLoopMeasurementTest`, and the others), which runs without a model in every build.
+
+== The Stub Server
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2], link:{req}/02-workflow.adoc#PM-WF-12[PM-WF-12]_
+
+`QuestionStub` implements the task protocol as far as the measurement needs it. Every result is a TOON representation of a task entity, or `wait: again` or `wait: end`.
+
+* *Identity and leases per generation*: a worker's identity, role, and generation arrive in the first line of its connection, written by its relay from the environment (`PM_Q_SOCKET`, `PM_Q_WORKER`, `PM_Q_GENERATION`, and the role and harness beside them), never by the model. A newer generation of a worker fences the older one: the older one's calls are refused `generation_fenced`, and its leases are released.
+* *Ending the superseded generation*: the stub's fence alone is not enough, since a fenced process that still runs can reach the stub under a newer generation's identity (link:{spec}/evaluation.adoc#question-loop-findings[Evaluation Reference, What Running the Harnesses as Workers Showed]). `QuestionDriver` therefore ends the older generations of a worker before it launches a newer one into their directory (event `superseded_ended`), as the server ends a fenced worker.
+* *Question links*: `ask` on an entity task whose state declares it, `ask:TASK-NNN` on an envelope task, `consult:<role>`, and the vote link `submit:vote` of a quorum's vote task. The question envelope is checked (two to five options, exactly one recommended, a confidence, a rationale, a decision kind of the closed set) and refused with `invalid_link_args` on a violation. The question bound is 3 per entry of a state and per plan task; once reached, the ask links are withdrawn.
+* *Continuation forms*: `HOLD` keeps the task leased in `awaiting_answer` and answers the worker's next `pm_wait` with the answer and the single link `ack`; `RESUME` suspends the task for a resumed session; `FALLBACK` ends the task `asked`, whose representation has `links: []`, and delivers the answer exactly once to a new task in `facts.answers`.
+* *Question records and replay*: every record is appended to `questions.jsonl` of the stub directory. A restarted stub replays them: an open record stays open, an answered one continues exactly once, an open decision is put back before the operator (a delivered one queued again, an undelivered one delivered with `role_unavailable`), and a `RESUME` decision rebuilds its suspended task with its stored session.
+* *Event log*: every transition is appended to `events.jsonl` with its arrival time, and the driver appends its own actions to the same log. Nothing is decided by time: a decision is answered only by the driver as operator or by its quorum.
+* *Exit as observation*: for R3 the stub runs without losing a worker at its process exit; it logs `exit_observed` and leaves the task leased, so that the missing answer acknowledgement is the only detection measured.
+
+== Launching a Worker
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2], link:{req}/16-model-work.adoc#PM-WORK-3[PM-WORK-3]_
+
+Every worker runs in a directory of its own below the OS temporary directory, outside the repository, so that no harness reads the repository's instructions. `QuestionDriver` starts it through `pm-exec`: `-Dpm.experiment.exec`, else the native binary of a checkout of `pm-mcp-clients` beside the repository, else the JAR `target/pm-exec-lib/pm-exec.jar` that the build of `pm-question-loop` stages from its dependency on `pm-exec` (run as `java --enable-native-access=ALL-UNNAMED -cp pm-exec.jar de.planmarshall.exec.PmExec`). `pm-exec` runs a program by its absolute path only, so the harness's executable is resolved first (`Host.resolveExecutable`): `-Dpm.experiment.exe.<host>`, else the first match on the worker's `PATH`, else the harness's known install locations; a launch without it fails at once. The worker's environment is the driver's without the markers of the driver's own harness session (`CLAUDECODE`, `CLAUDE_CODE_SESSION…`, `OPENCODE_SESSION`, and the others of `HOST_SESSION_PREFIXES`), with `PWD` set to the worker directory and the relay's identity added. A worker whose relay never connected is `launch_failed`, with its exit code and the harness's own first `stderr` line, never a timeout.
+
+What was verified to work per harness (in profile terms, the rows of the link:{spec}/evaluation.adoc#harness-values[Evaluation Reference, Harnesses as Relay Starters and Workers]):
+
+* *Claude Code*: `claude -p <prompt> --mcp-config <worker dir>/mcp-config.json --strict-mcp-config --allowedTools mcp__plan-marshall__pm_wait,… --disallowedTools AskUserQuestion --output-format stream-json --verbose`, plus `--no-session-persistence` for a worker whose session is not kept, `--resume <session_id>` for a resume, and `--model <model>`. The session id is the `session_id` of the `stream-json` output. `MCP_TOOL_TIMEOUT` in the environment sets the harness's limit on a held call; 60 s cut every held call at 60 s. The worker still loads the operator's user-level plugins and skills, as its `init` line shows.
+* *OpenCode 2.x*: `opencode run --standalone --format json --agent pull-worker [--model <model>] [--session <id>] <prompt>`. There is no `--dir`: OpenCode takes the project directory from `PWD`, which the driver sets to the worker directory (link:{spec}/evaluation.adoc#question-loop-findings[Evaluation Reference, What Running the Harnesses as Workers Showed]). Without `--standalone` the run goes to the operator's background service, and its session lands in that service's data directory. The stub's server and the agent are written to `opencode.json` of the worker directory, read beside the operator's global one; the agent denies every tool it does not name (`"*": false`), so the question tool `question` is withheld. OpenCode 2.x offers MCP tools only through its code tool `execute` (`tools['plan-marshall'].pm_wait()`), which the agent must permit; permitting `plan-marshall.pm_wait` by name does not expose it. Whether a model finds the tools there depends on the model: `opencode-go/deepseek-v4.1-flash` did, `opencode/gpt-5.4-nano` often ended without a call. Every output line carries `sessionID` (`ses_` and 26 characters); `--session` with a well-formed id that names no session creates one under that id, and an id of another form fails at once (`Expected a string starting with "ses"`), so the negative resume of R2 names a missing session in OpenCode's own form. With `XDG_DATA_HOME` of the worker's own and the operator's `auth.json` copied in, only the free models of the provider `opencode` are routable; a model of the login fails with `Model unavailable`. The measurement therefore ran on the operator's own data home (`-Dpm.experiment.opencode.data-home=global`, the default; `worker` restores the per-worker home), one OpenCode run at a time because all of them write its one SQLite database.
+* *Antigravity*: `agy --print <prompt> --output-format json --dangerously-skip-permissions [--model <model>] [--conversation <id>]`. `agy mcp add` writes only the global `~/.gemini/config/mcp_config.json`, a worker home of its own loses the login, and an `mcp_config.json` at the root of the worker directory is not read; a workspace plugin is: `.agents/plugins/pm-question-stub/` with `plugin.json` and `mcp_config.json`, the relay's identity in the server's `env`. The plugin is not named `plan-marshall`, because the operator has a global plugin of that name, whose skills every `agy` worker loads beside it. The output is one final JSON object whose `conversation_id` is the session id; `--conversation <id>` resumes it. A missing id neither fails nor hangs: `agy` warns `conversation "<id>" not found`, starts a new conversation, works on the prompt, and exits 0. Antigravity runs with all its harness tools, so its question tool `ask_question` cannot be withheld, and every call is cut at 180 s.
+
+== Forcing the Ask
+_Requirements: link:{req}/02-workflow.adoc#PM-WF-12[PM-WF-12], link:{req}/02-workflow.adoc#PM-WF-18[PM-WF-18]_
+
+Two things make the ask happen and its envelope valid:
+
+* *The task says the choice is the operator's*: an apply-answer task states that its description is flawed and the behaviour is the operator's unknown choice, so the worker must ask before it writes code (`QuestionFixtures.FORCE_ASK`; `FORCE_ASK_PLAN_TASK` for the envelope's plan task, `FORCE_ASK_EACH` for the two-flaw tasks of Q5). The facts do not claim that the operator has answered: the item's closed question is introduced as the question to submit after the answer (`checkAfterAnswer`). The controls of Q2 keep their original, unforced text.
+* *The contract states the evidence rule*: the envelope's evidence is a list of at most 20 `pm://` URIs and nothing else; the entity is named `pm://<plan_id>/<entity>`, and a file name, a quote, or a line of code belongs into the description. The example envelope carries `pm://qlv/T-1`.
+
+The operator's answer never contradicts itself (`QuestionFixtures.composeAnswer`): on a fixture whose reply asserts a direction, a chosen option is the asker's recommendation only where it reads as that direction, else the first option that does, else the reply goes as the operator's own option (`answer_fallback_own`).
+
+== Detection and Classification
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-3[PM-WORK-3]_
+
+Every figure comes from the stub's event log, the relay's harness-side log, and the worker's arrival-stamped output, never from what a model reports. The driver ends a run at once, instead of letting it wait out its run limit, on each of these, and the result counts each apart:
+
+[cols="1,3", options="header"]
+|===
+|Outcome |Rule
+
+|`launch_failed`
+|The process exited, or `pm-exec` reported an error, before the relay connected.
+
+|`early_exit`
+|The relay connected and the generation exited without a single call of its own, with no fault injected and no newer generation started; never counted as asked.
+
+|`continuation_early_exit`
+|The same for a generation after one of the same worker that asked; the run keeps its ask.
+
+|`voter_early_exit`
+|The same for a voter; it does not end the run, its vote task closes `lost`, and the set escalates with `role_unavailable`.
+
+|`quota_error`
+|Either of two rules, recorded as `quota_rule`. `harness_error_output`: `quota` in the harness's own error output only, its `stderr` (not `pm-exec`'s lines) and the error lines of its structured output, never a tool's input or result, assistant text, or a file it read. `rate_limit_event`: a `rate_limit_event` line of Claude Code's structured output whose `rate_limit_info.status` is neither `allowed` nor `allowed_warning`, a refusal by the account's usage limit, which does not contain the word; the run then records the event's status, `rateLimitType` and `resetsAt`, and the invocation starts no further run.
+
+|`setup_failed`
+|The fixture's checkout failed before any worker launched; the invocation starts no further run of that recipe.
+|===
+
+Three continuations needed rules of their own:
+
+* *Continued by hold*: in a vote run the quorum can decide while the asker still holds `pm_wait`; the stub offers it the continuing task within the hold, and once it has taken and closed it the driver starts no new generation (`continued_by_hold`).
+* *Warm asker that exits*: a warm asker is expected to take its continuation over `pm_wait`. One whose process exits after the ask instead ends the driver's wait at once, and its queued continuation gets a new generation (`warm_asker_exited`).
+* *After a loss*: before it starts a generation the driver reads what the stub made of the task (`QuestionDriver.recovery`): nothing where a running generation holds or closed the continuation; a generation leased on a queued continuation, or on one offered to or worked by a generation that has ended, the lost one included; a resume again of a resumable task. A continuation held by an ended generation in a state no new generation can take over is recorded as `continuation_gap`, never as a silent timeout.
+
+A fresh asker that has not ended its turn at its silence limit after the ask is ended by the driver (`asker_ended_by_driver`), a harness action, as the server would end a worker whose turn does not end.
+
+== Faults of R3
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2], link:{req}/16-model-work.adoc#PM-WORK-3[PM-WORK-3]_
+
+`Fault` places each fault where the criterion needs it, and `-Dpm.experiment.r3.faults` selects some of them for an invocation (its record and its result's limits name them):
+
+* `STOP_BEFORE_ANSWER`: `SIGSTOP` once the stub shows the asker holding `pm_wait` after its ask, before the answer; stopping at the ask itself, before the wait, left nothing to detect. The stop reaches the whole process tree (`stopTree`, repeated until a pass finds no new descendant), because OpenCode's `run --standalone` runs its model loop and MCP client in a child process (link:{spec}/evaluation.adoc#question-loop-findings[Evaluation Reference, What Running the Harnesses as Workers Showed]).
+* `CALL_CUT`: made by the harness, never simulated: the held call gets no progress frame and outlasts the harness's limit (60 s of `MCP_TOOL_TIMEOUT` on Claude Code, 60 s of the MCP server's `timeout` in `opencode.json`, Antigravity's fixed 180 s with the stub's window raised above it), and the operator answers 30 s after the cut. A cut counts only where the relay's log (`notifications/cancelled` of the held call) or the stub's log shows it. The same worker waited again and took the answer once in 12, 12, and 9 of 12 cuts; the three Antigravity cuts in which it did not are unexplained.
+* `MODEL_HANG`: the process tree stopped once the answer is delivered. `KILL`: the process killed while it holds. `RESUMED_EXIT`: a resumed process that exits before its first call.
+
+Detection uses each harness's values (`Host`): the acknowledgement deadline of 15 s on Claude Code, the silence limit of 270 s on OpenCode, whose acknowledgement is informational, and on Antigravity, which has no measured deadline, its silence limit of 150 s plus 30 s.
+
+== The Canary Detector
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+R1 and R2 ask whether the continuing worker names a canary it read before the ask without reading it again. A re-read is a call of one of the worker's own tools after the ask whose input names `canary.txt` (`RunReadings.rereadsCanary`, `readsFile`): on Claude Code a `tool_use` item of an `assistant` line that is no stub tool (`Read` with `file_path`, `Bash` with `command`, `Grep` with `path` or `pattern`); on OpenCode a `tool_use` line whose tool is no stub tool, and the tool `execute` only where its code calls no stub tool, since OpenCode calls the stub through it with the submit text in its arguments. A stub tool's arguments, assistant prose, and tool results never count: only the worker's own tool calls are read. Antigravity's output shows no tool call, so no re-read can be seen there.
+
+== Bookkeeping of the Results
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+* `target/question-loop/runs.jsonl` is append-only, one record per run with its invocation id, the client version of its harness, and the parallel level; `invocations.jsonl` holds every invocation's settings (runs, fixtures and their limit, harnesses, warmth, parallel runs, OpenCode data home and models, R2 ages, run limit, holds, planned runs, the Q5 bound, R3 faults) and, appended again after its runs, its setup failures. A result lists the invocations it aggregates and flags one with fewer records than planned as `incomplete`.
+* A verdict is stated at the revised scale (`Scale`): a group of fixture, harness, model, form, continuation, and the item's measured parameter runs 3 times and passes when every run passes; a group whose runs disagree is extended to 10 runs and reported with its rate. Q5 runs its question bounds sequentially (3 first, then 4 and 5 only where a run reached the bound before), and R1 and R2 run the longest duration first (1 h), descending through 30, 15, and 5 minutes only on a failure. Every verdict is stated with its run count and the client version it was measured on.
+* The limits of a result (`ResultLimits`) are the union over all invocations whose records it aggregates, so a later invocation without OpenCode does not drop the limit of an earlier one with it.
+* The result of an item is `target/verification-results/question-loop/<item>.json`. `-Dpm.experiment.result.suffix` with `-Dpm.experiment.result.invocations` writes `<item>-<suffix>.json` from named invocations only, so a per-harness result is written beside an intact earlier one.
+* The stub logs live under the persistent root `target/question-loop/work/` (`-Dpm.experiment.work`), never in the OS temporary directory, which a reboot empties. Only the evidence lives there: the stub's socket stays at a short `/tmp` path within `sun_path`, and the worker directories stay below the temporary directory. A run whose stub log is gone counts as `evidence_missing`, never as a run that did not ask, and such a result never replaces an existing result file without `-Dpm.experiment.result.allow-missing-evidence`.
+* A run whose fixture setup fails before any worker launched is recorded as `setup_failed`, and the invocation starts no further run of that scenario.
+* A run ended by a quota error counts in `quota_error` only, and a run the usage limit refused in `not_run` only; the record of an invocation stopped by the usage limit names the runs it did not start (`usage_limit_stopped_runs`). Every group and item reports its verdict without its quota-error runs as an additional figure (`verdict_without_quota_error`).
+
+[[evidence-store]]
+== The Evidence Store
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+At the end of every invocation, also when the guard of the result refuses to replace an item's result file, `QuestionEvidence.store` writes the invocation's store directory `target/question-loop/store/<invocation id>/` (`-Dpm.experiment.archive=false` switches it off):
+
+[source]
+----
+<invocation id>/
+  runs.jsonl            the invocation's run records, byte for byte
+  invocations.jsonl     the invocation's records, byte for byte
+  stub/<run id>/        events.jsonl and questions.jsonl of each run
+  archive/result.json   the invocation's own result, aggregated from its records only
+  archive/analysis.txt  a one-page reading of it
+  answer-audit.json     the audit of the operator answers of its runs
+----
+
+A store directory written before for the same invocation is written again. The layout is that of the evidence store, the branch `question-loop-follow-up` of `cuioss/plan-marshall-telemetry`, whose README `question-loop-follow-up/README.md` records it: every store directory of a measured invocation is committed there below `question-loop-follow-up/store/` and pushed before the worktree of the measuring plan is removed, so that the evidence of a verdict outlives the machine it was measured on. The branch is created, with its README, before the first measured run.
+
+[[the-gate]]
+== The Gate
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+No class of the package starts a harness unless its property is set: `QuestionLoopMeasurement` runs only with `-Dpm.experiment.question=<item>`, the three tests of `QuestionReaggregation` only with `-Dpm.experiment.reaggregate=<item>`, `-Dpm.experiment.answer-audit=true`, or `-Dpm.experiment.relocate=<invocation>,...`, and the cases of `HostLaunchSmokeTest` only with `-Dpm.experiment.smoke=<host>`. The surefire configuration of `pm-question-loop/pom.xml` passes the five properties to the tests, empty unless they are set on the command line, so a normal build, `verify` and `-Pcoverage` alike, runs only the deterministic tests and never starts a harness. `MeasurementGateTest` proves it: it runs the three gated classes through the JUnit Platform launcher as a build runs them and asserts that no test started and no process was started; it is disabled itself whenever a gate property is set, so it never runs a measurement.
+
+== Parallel Runs
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+`-Dpm.experiment.parallel` (4 by default, at least 1) sets how many runs of an invocation run at once, on a thread pool of that size; the level is recorded on every run record and on the invocation. The runs that start OpenCode on the operator's global data home, as the asker, as the continuing harness, or as a voter of Q6, run one at a time beside the others, because every OpenCode worker there writes the one SQLite database of that data home; the invocation records whether that serialisation applied (`opencode_serial`).
+
+[[smoke-check]]
+== The Smoke Check
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+`HostLaunchSmokeTest` checks the launch of one harness before a measured run: with `-Dpm.experiment.smoke=claude`, `opencode`, or `antigravity` (also `agy`) it starts that harness's harness once on the probe through the measurement's own launch code and `pm-exec`, and passes when the harness started and its relay connected to the stub (`connected`). It measures no item and writes no result. The OpenCode and Antigravity cases are skipped where their harness is not installed; the Claude Code case fails then, since Claude Code is the harness the measurement runs on.
+
+== Coverage
+_Requirements: link:{req}/16-model-work.adoc#PM-WORK-2[PM-WORK-2]_
+
+The question-loop code lives in `src/test/java`, so the JaCoCo report and check of the parent's `coverage` profile would not see it. The `coverage` profile of `pm-question-loop/pom.xml` therefore copies its classes, without the test classes, to the classes directory that report and check read, and reports them on their own in `target/site/jacoco-question`. Every question-loop class is held to the 80 % instruction and branch bar of that check, with one named exclusion: `QuestionLoopMeasurement.Session`, which launches the workers of one run, answers, and supervises them, runs only in a measured run against a live harness and never in a build, so it is not copied and is in neither the report nor the check.
+
+The bar is checked for the bundle as a whole, so a single class may stay below 80 % of its branches while the bundle meets it; the report in `target/site/jacoco-question` names the figures of every class.
+
+== Running an Item
+
+The measurement needs the harness logins on the machine, the corpus cache of `CorpusSourcesTest` that `./mvnw verify -Pcorpus` writes to `pm-corpus-sources/target/corpus-cache/` of this checkout (`-Dpm.experiment.corpus-cache` names another), `pm-exec` (the native binary of a `pm-mcp-clients` checkout beside this repository, or the JAR that the build of the module stages), and for the large work of R4 a checkout of `cuioss/plan-marshall-telemetry` with the branch `verification/question-items` and the local clones of the recipes' repositories beside the main checkout. Check the launch of a harness first, then run one item; the class documentation of `QuestionLoopMeasurement` lists every run property with its default:
+
+[source,bash]
+----
+./mvnw test -pl pm-question-loop -am -Dtest=HostLaunchSmokeTest -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpm.experiment.smoke=opencode
+
+./mvnw test -pl pm-question-loop -am -Dtest=QuestionLoopMeasurement -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dpm.experiment.question=Q1 -Dpm.experiment.fixtures=2 \
+  -Dpm.experiment.hosts=opencode -Dpm.experiment.model.opencode=opencode-go/deepseek-v4.1-flash \
+  -Dpm.experiment.run-timeout=PT10M
+----
+
+`runs.jsonl` is read per item, so the records of an item are cleared before its first invocation of a new pass; R4 runs as two invocations (small work with `-Dpm.experiment.r4.large-runs=0`, large work with `-Dpm.experiment.runs=0`). An item's result is written again from its records, without a run, with `-Dtest=QuestionReaggregation -Dpm.experiment.reaggregate=<item>`.
+
+[[parallel-limit]]
+=== The Parallel Limit of Claude Code
+
+Claude Code groups run with `-Dpm.experiment.parallel=12`, the parallel limit measured for Claude Code (link:{spec}/evaluation.adoc#parallel-limit-result[Evaluation Reference, parallel limit]). The rule, fixed before its first run: the limit is the highest level with no rate-limit or quota refusal, no lost or timed-out run, and the item's verdict and counts within one run of level 1; levels 1, 3, and 6 run, and 12 only if 6 was clean, stopping at the first level that degrades. No level degraded up to 12, so 12 is the highest level the method measures, not a ceiling that was found. A failure seen only above level 1 is repeated at level 1 before it counts against an item.
+
+The limit holds only for what it was measured on: the measuring account, this Mac, `claude-haiku-4-5`, Claude Code 2.1.316, and Q1 on the fixtures `he-0` and `he-106`. It is no specified or shipped value and changes no criterion; a new client version, another model, or another account is measured again before its groups run at 12. The run classification sees a quota error only by its two rules (<<_detection_and_classification>>), so after a parallel invocation search the worker outputs and `stderr` for `usage limit`, `429`, and `overloaded` as well.
+
+== Findings
+
+What running the harnesses as workers showed, and the pitfalls the code guards against, are recorded in link:{spec}/evaluation.adoc#question-loop-findings[Evaluation Reference, What Running the Harnesses as Workers Showed]; the measured values per harness are the rows Q1 to R4 and link:{spec}/evaluation.adoc#harness-values[Harnesses as Relay Starters and Workers]. What the results leave open for the next profile verification is in the link:{docs}/discussions/open-questions.adoc[Open Questions].

@@ -1,0 +1,86 @@
+= ADR 002: The Question-Loop Measurement Lives in the Verification Repository
+:nofooter:
+
+== Status
+
+Accepted
+
+== Date
+
+2026-12-18
+
+== Context
+
+The question-loop measurement was the package `de.planmarshall.e2e.question` of `pm-e2e` in `plan-marshall-mcp`: 37
+files, about 21,700 lines with its tests, kept in the test sources of the end-to-end module. It measures with real
+harnesses how a worker asks and continues, against its own stub MCP server (`QuestionStub`), and starts the workers
+through `pm-exec`. It uses no class of `plan-marshall-mcp` and not the daemon; it needs Jackson, JUnit, `pm-exec`, and the
+items that `pm-corpus-sources` generates into its cache. It read that cache from a checkout of this repository beside
+`plan-marshall-mcp`, so a repository that holds nothing of the measurement's subject had a path into another one's build
+output. ADR 001 had placed the verification tool, the import and the public sets of the corpus in this repository, and
+named the measurement runs that use the public sets as work to be added here.
+
+== Decision
+
+* The measurement is the module `pm-question-loop` of this repository, in the package
+  `de.planmarshall.verification.question` with the sub-packages `driver`, `fixture`, `result` and `stub`, moved from
+  `pm-e2e` of `plan-marshall-mcp` without history and unchanged in behaviour. Like `pm-corpus-sources` it is never
+  shipped and nothing depends on it.
+* The module depends on Jackson and JUnit, and on `pm-exec` of `pm-mcp-clients` at runtime scope; the build stages the
+  JAR in `target/pm-exec-lib`, where `QuestionDriver.resolveExec` looks for `pm-exec.jar`. It depends on no module of
+  `pm-mcp-core` and none of `plan-marshall-mcp`. The enforcer execution `question-loop` of the root POM states it
+  (`pm-exec` alone among the modules of the product), and `QuestionLoopBuildGuardsIT` controls it with a fixture that
+  breaks the rule and one that passes it. The execution `no-framework-no-later-repository` no longer lists `pm-exec`;
+  it still bans Quarkus, CDI, Vert.x, MCP libraries, `pm-mcp-server`, `pm-relay` and `pm-operator` in every module.
+* The gate stays: the properties `pm.experiment.question`, `pm.experiment.reaggregate`, `pm.experiment.answer-audit`,
+  `pm.experiment.relocate` and `pm.experiment.smoke` are empty in the POM of the module, so the build and the CI of this
+  repository start no harness; `MeasurementGateTest` moved with them and proves it.
+* The corpus cache is this repository's own: `pm.experiment.corpus-cache` defaults to
+  `pm-corpus-sources/target/corpus-cache` of this checkout. The telemetry checkout and the `pm-mcp-clients` checkout
+  keep their sibling defaults.
+* The code stays in `src/test/java`, as it was in `pm-e2e` (an earlier decision of the operator), and the `coverage`
+  profile copies its classes to the directory the JaCoCo check reads. The tests of the module are not under the
+  assertion-message scan of `pm-corpus-sources`, which reads its own base package: the moved tests are unchanged.
+* The measurement's work package `question-loop-follow-up` moves here with it (`doc/plans/`).
+
+Moved without history, from the last commit of its old place:
+
+[cols="2,3,3",options="header"]
+|===
+|Part |From |At the commit
+
+|The package `de.planmarshall.e2e.question`, code and tests
+|`plan-marshall-mcp`, `pm-e2e/src/test/java/de/planmarshall/e2e/question/` (last change of the path: `b14f784510e19c8ae0030df89d00c1e46c6c98fa`)
+|`0a190e677cc17ecc439d8c15b1ba3ca9bad100e4`
+
+|The work package `question-loop-follow-up`
+|`plan-marshall-mcp`, `doc/plans/question-loop-follow-up.adoc`
+|`0a190e677cc17ecc439d8c15b1ba3ca9bad100e4`
+|===
+
+The copies in the old places stay until the pull requests that delete them merge.
+
+== Alternatives Considered
+
+1. *The measurement stays in `pm-e2e`.* Not taken: it used nothing of `plan-marshall-mcp` and read the corpus cache of
+   this repository through a sibling checkout, so it belongs beside the public sets it measures.
+
+Further alternatives are not recorded.
+
+== Consequences
+
+* `plan-marshall-mcp` deletes the package, the gate properties and the dependencies only the measurement used, and the
+  package `question-loop-follow-up`; `plan-marshall-documentation` replaces its developer document with a link to the
+  guide of the module and names the new paths in the Evaluation Reference and the Module Structure Specification.
+* The staged plans PLAN-04 and PLAN-05 of the epic `question-loop-corrections` of `pm-mcp-core` work in this repository;
+  the epic is told through its inbox.
+* Measurement runs that use the public sets are added to this repository, and a measured run needs the operator's
+  harness logins; no workflow starts one.
+* A change of `pm-exec` that the driver depends on (the command line it is started with, its error lines) is a change a
+  consumer here has to follow: this repository builds against the newest `SNAPSHOT` of `pm-mcp-clients`.
+
+== Source
+
+* Work package link:../plans/question-loop-measurement-here.adoc[`question-loop-measurement-here`]
+* ADR 001 of this repository
+* Developer documentation: link:../../pm-question-loop/doc/developer/question-loop-measurement.adoc[`question-loop-measurement.adoc`]

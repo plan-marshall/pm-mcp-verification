@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>de.planmarshall</groupId>
+        <artifactId>pm-mcp-verification</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>pm-question-loop</artifactId>
+    <packaging>jar</packaging>
+    <name>pm-question-loop</name>
+    <description>The question-loop measurement: how a worker asks and continues, measured with real harnesses against
+        a stub MCP server. For the verification of the project's own development only: no module of the daemon depends
+        on it and nothing of it is shipped.</description>
+    <properties>
+        <!-- Switches on the rule of the root POM for this module -->
+        <pm.guard.question-loop.skip>false</pm.guard.question-loop.skip>
+        <maven.jar.plugin.automatic.module.name>de.planmarshall.verification.question</maven.jar.plugin.automatic.module.name>
+        <!-- The gate of the measurement (de.planmarshall.verification.question): empty, so a normal build runs no
+             measurement, re-aggregation or smoke check and never starts a harness (MeasurementGateTest). Set one on
+             the command line to run it, e.g. -Dtest=QuestionLoopMeasurement -Dpm.experiment.question=Q1. -->
+        <pm.experiment.question />
+        <pm.experiment.reaggregate />
+        <pm.experiment.answer-audit />
+        <pm.experiment.relocate />
+        <pm.experiment.smoke />
+    </properties>
+    <dependencies>
+        <!-- The launcher of the workers (pm-exec of pm-mcp-clients), at runtime scope only: no test compiles against
+             it. The build stages its JAR in target/pm-exec-lib, where the driver looks for pm-exec.jar. -->
+        <dependency>
+            <groupId>de.planmarshall</groupId>
+            <artifactId>pm-exec</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- MeasurementGateTest runs the gated classes through the launcher -->
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <!-- Stages pm-exec.jar, where QuestionDriver.resolveExec looks for it, before the tests run -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>stage-pm-exec</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/pm-exec-lib</outputDirectory>
+                            <includeScope>runtime</includeScope>
+                            <stripVersion>true</stripVersion>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Passes the gate of the measurement to the tests: empty unless set on the command line -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <pm.experiment.question>${pm.experiment.question}</pm.experiment.question>
+                        <pm.experiment.reaggregate>${pm.experiment.reaggregate}</pm.experiment.reaggregate>
+                        <pm.experiment.answer-audit>${pm.experiment.answer-audit}</pm.experiment.answer-audit>
+                        <pm.experiment.relocate>${pm.experiment.relocate}</pm.experiment.relocate>
+                        <pm.experiment.smoke>${pm.experiment.smoke}</pm.experiment.smoke>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <!-- The control of the enforcer rule `question-loop` (QuestionLoopBuildGuardsIT) builds fixture projects of
+                 the repository in the verify phase; the executions are the parent's. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <pm.root>${maven.multiModuleProjectDirectory}</pm.root>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <!-- The coverage of the question-loop code, which lives in src/test/java (operator decision): its classes,
+             without the test classes, are copied to the classes directory the JaCoCo report and check of the parent's
+             profile read, and reported on their own in target/site/jacoco-question -->
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>question-classes</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.build.testOutputDirectory}</directory>
+                                            <includes>
+                                                <include>de/planmarshall/verification/question/**/*.class</include>
+                                            </includes>
+                                            <excludes>
+                                                <exclude>**/*Test.class</exclude>
+                                                <exclude>**/*Test$*.class</exclude>
+                                                <!-- Named exclusion (operator decision): QuestionLoopMeasurement.Session
+                                                     drives a live harness (it launches workers, answers and supervises
+                                                     them), so it runs only in a measured run against a live harness and
+                                                     never in a build. Not copied here, it is in neither the JaCoCo
+                                                     report nor the check; every other question-loop class keeps the
+                                                     80 % instruction and branch bar. -->
+                                                <exclude>de/planmarshall/verification/question/QuestionLoopMeasurement$Session.class</exclude>
+                                                <exclude>de/planmarshall/verification/question/QuestionLoopMeasurement$Session$*.class</exclude>
+                                            </excludes>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>report-question</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>de/planmarshall/verification/question/**</include>
+                                    </includes>
+                                    <outputDirectory>${project.build.directory}/site/jacoco-question</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

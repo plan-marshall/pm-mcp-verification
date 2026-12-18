@@ -28,6 +28,9 @@ The repository:
 
 |link:001-the-corpus-import-and-the-public-sets-in-their-own-repository.adoc[001]
 |The corpus import and the public sets live in this repository; supersedes ADR 036 of `pm-mcp-core`
+
+|link:002-the-question-loop-measurement-in-the-verification-repository.adoc[002]
+|The question-loop measurement lives in this repository, in the module `pm-question-loop`; it depends on `pm-exec` alone among the modules of the product
 |===
 
 `pm-corpus-sources`: link:../../pm-corpus-sources/doc/adr/corpus-sources/[`pm-corpus-sources/doc/adr/corpus-sources/`]

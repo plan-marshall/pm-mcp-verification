@@ -29,6 +29,7 @@
     </licenses>
     <modules>
         <module>pm-corpus-sources</module>
+        <module>pm-question-loop</module>
     </modules>
     <scm>
         <url>https://github.com/plan-marshall/pm-mcp-verification/</url>
@@ -52,12 +53,17 @@
         <!-- pm-core of pm-mcp-core, resolved from the organisation registry: always the latest SNAPSHOT, it is
              never released. -->
         <version.pm-mcp-core>0.1.0-SNAPSHOT</version.pm-mcp-core>
+        <!-- pm-exec of pm-mcp-clients, the launcher of the workers of the question-loop measurement, resolved from the
+             organisation registry: always the latest SNAPSHOT, it is never released. -->
+        <version.pm-mcp-clients>0.1.0-SNAPSHOT</version.pm-mcp-clients>
         <!-- git-core of git-document-repository, the shared JGit foundation the git fetch of a source stands on. It
              is a SNAPSHOT because the library has no release yet; route A of .mvn/settings.xml (profile
              cuioss-snapshots) resolves it from the Central snapshot repository. -->
         <version.git-document-repository>0.1.0-SNAPSHOT</version.git-document-repository>
         <!-- The dependency rule of a module that holds the import; switched on in its POM -->
         <pm.guard.corpus-sources.skip>true</pm.guard.corpus-sources.skip>
+        <!-- The dependency rule of the module that holds the question-loop measurement; switched on in its POM -->
+        <pm.guard.question-loop.skip>true</pm.guard.question-loop.skip>
         <!-- The JSON Schema validator (draft 2020-12) the schema tests validate the codecs' documents with; not
              managed by the parent. -->
         <version.json-schema-validator>3.0.9</version.json-schema-validator>
@@ -95,6 +101,12 @@
                 <artifactId>git-core</artifactId>
                 <version>${version.git-document-repository}</version>
             </dependency>
+            <!-- The launcher of the workers of the question-loop measurement -->
+            <dependency>
+                <groupId>de.planmarshall</groupId>
+                <artifactId>pm-exec</artifactId>
+                <version>${version.pm-mcp-clients}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -121,7 +133,8 @@
                 <executions>
                     <!-- Every module: plain Java. No Quarkus, CDI, Vert.x or MCP library, and no module of a later
                          repository in the artifact flow: this repository comes after pm-mcp-core and is consumed by
-                         none. -->
+                         none. pm-exec of pm-mcp-clients is not banned here; only the module `question-loop` below
+                         may use it. -->
                     <execution>
                         <id>no-framework-no-later-repository</id>
                         <phase>validate</phase>
@@ -138,7 +151,6 @@
                                         <exclude>jakarta.enterprise:*</exclude>
                                         <exclude>jakarta.inject:*</exclude>
                                         <exclude>de.planmarshall:pm-mcp-server</exclude>
-                                        <exclude>de.planmarshall:pm-exec</exclude>
                                         <exclude>de.planmarshall:pm-relay</exclude>
                                         <exclude>de.planmarshall:pm-operator</exclude>
                                     </excludes>
@@ -167,6 +179,29 @@
                                         <include>de.planmarshall:pm-api</include>
                                     </includes>
                                     <message>pm-corpus-sources depends on pm-core and pm-api alone among the modules of the product.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <!-- pm-question-loop: pm-exec of pm-mcp-clients alone among the modules of the product. Switched on
+                         in its POM. -->
+                    <execution>
+                        <id>question-loop</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${pm.guard.question-loop.skip}</skip>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>de.planmarshall:*</exclude>
+                                    </excludes>
+                                    <includes>
+                                        <include>de.planmarshall:pm-exec</include>
+                                    </includes>
+                                    <message>pm-question-loop depends on pm-exec alone among the modules of the product.</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

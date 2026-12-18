@@ -6,8 +6,9 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 `pm-mcp-verification` holds the verification tool of plan-marshall-mcp (PM-MCP) with its data: the import of the public
 sets of the model verification corpus (`pm-corpus-sources`) and their data in `corpus/` (the manifests and overlays of
-the sets, `ATTRIBUTION.md`, the item schema). It deploys nothing, and no repository depends on it. The corpus's own items
-that a release ships are in `pm-mcp-core`; the daemon assembly and the release are in `plan-marshall/plan-marshall-mcp`;
+the sets, `ATTRIBUTION.md`, the item schema), and the question-loop measurement (`pm-question-loop`), which measures
+with real harnesses how a worker asks and continues and reads the items the import generates. It deploys nothing, and
+no repository depends on it. The corpus's own items that a release ships are in `pm-mcp-core`; the daemon assembly and the release are in `plan-marshall/plan-marshall-mcp`;
 the client contract and the client binaries in `plan-marshall/pm-mcp-clients`.
 
 The only listing of the repositories, the modules, their responsibilities and allowed dependencies is the Module
@@ -67,6 +68,13 @@ its own pull request. The log messages of the modules are listed in `doc/LogMess
 - Full verify: `./mvnw verify`
 - Coverage: `./mvnw verify -Pcoverage` (minimum 80% instruction and branch coverage per module)
 - Tests (`pm-corpus-sources`): `./mvnw test -pl pm-corpus-sources -am`
+- Tests (`pm-question-loop`): `./mvnw test -pl pm-question-loop -am`. They start no harness: the gate properties
+  `pm.experiment.question`, `pm.experiment.reaggregate`, `pm.experiment.answer-audit`, `pm.experiment.relocate` and
+  `pm.experiment.smoke` are empty in the module's POM, and `MeasurementGateTest` proves it.
+- A measured run of the question loop (the operator's harness logins, after `./mvnw verify -Pcorpus`):
+  `./mvnw test -pl pm-question-loop -am -Dtest=QuestionLoopMeasurement -Dsurefire.failIfNoSpecifiedTests=false
+  -Dpm.experiment.question=<item>`. It starts real harnesses and spends the operator's budget, so a session runs it only
+  when the user asks for it; never from a workflow or a required check.
 - The corpus test against the real datasets: `./mvnw verify -Pcorpus`. It needs the hosts of the sets and runs only with
   this profile, which leaves everything else out. Never activate the profile by default or from another profile, and
   never make its workflow a required check.
@@ -89,6 +97,7 @@ its own pull request. The log messages of the modules are listed in `doc/LogMess
   the managed third-party versions, the plugin management, the quality-gate recipes and the deployment target.
 - `pm-core` comes from `pm-mcp-core` as a `SNAPSHOT`, named by the property `version.pm-mcp-core` in the root POM; a change
   to it is a pull request there, and its merge deploys the `SNAPSHOT` this repository builds against.
+- `pm-exec` comes from `pm-mcp-clients` as a `SNAPSHOT`, named by the property `version.pm-mcp-clients` in the root POM.
 - `de.cuioss:git-core` from `git-document-repository` is a `SNAPSHOT` named by `version.git-document-repository`; route A
   of `.mvn/settings.xml` resolves it from the Central snapshot repository.
 - Never add a dependency or a plugin without asking the user first.
@@ -96,9 +105,12 @@ its own pull request. The log messages of the modules are listed in `doc/LogMess
 
 ## Dependency Rules (enforced by the build)
 
-- No module depends on Quarkus, CDI, Vert.x or an MCP library, nor on `pm-mcp-server` or a client binary module.
+- No module depends on Quarkus, CDI, Vert.x or an MCP library, nor on `pm-mcp-server` or a client binary module;
+  `pm-question-loop` alone depends on one client binary module, `pm-exec`.
 - `pm-corpus-sources` depends on `pm-core` and `pm-api` alone among the modules of the product (the enforcer execution
   `corpus-sources` of the root POM).
+- `pm-question-loop` depends on `pm-exec` of `pm-mcp-clients` alone among the modules of the product, at runtime scope
+  (the enforcer execution `question-loop` of the root POM); no module of `pm-mcp-core` or `plan-marshall-mcp`.
 - The coordinates of the product come from the organisation registry: `.mvn/settings.xml` lists it before Maven
   Central, and the group id filter of `.mvn/rrf` (switched on in `.mvn/maven.config`) lets it be asked for
   `de.planmarshall` only. This check is inherited from the parent POM.
