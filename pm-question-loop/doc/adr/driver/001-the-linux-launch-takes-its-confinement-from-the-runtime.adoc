@@ -1,0 +1,57 @@
+= ADR 001: The Linux Launch Takes Its Confinement From the Runtime
+:nofooter:
+
+== Status
+
+Accepted
+
+== Date
+
+2026-12-18
+
+== Context
+
+`pm-exec` refuses a launch on Linux without `--deny-read` (`{"pm_exec":"error","stage":"usage","message":"--deny-read
+is mandatory on Linux"}`). `QuestionDriver` passed only `--write` paths, because the measurements were made on macOS,
+where `pm-exec` takes no read rule; every run on Linux ended `launch_failed`. The runtime of the daemon launches the same
+program with arguments that `JobConfinement` of `pm-runtime` composes: the write set, the extra read paths and the paths
+excluded from the read set.
+
+== Decision
+
+* On Linux the driver's `pm-exec` arguments are `JobConfinement.launcherArguments()` of `pm-runtime`
+  (`QuestionDriver.confinement`); on macOS the driver passes none, as before.
+* The denied paths are the runtime's, taken from `JobConfinementComposer.forProbe` and not listed in the driver: the base
+  directory, the session bus socket and the container engine's sockets. The base directory of the measurement, the
+  stub's directory (its question records and event log), stands in the place of `<PM_MCP_BASE>`; a worker reads none of
+  it.
+* The write set is what the driver granted before (the worker directory, the state directories of the harness, `/tmp`
+  and `/dev`) and the directory of the relay's log, which the relay writes from inside the worker's confinement.
+* The stub's socket is a `--read` path: from Landlock ABI 9 it decides whether the relay may connect to it.
+* The module depends on `pm-runtime` of `pm-mcp-core` at test scope (the driver is test code), with the `pm-core` and
+  `pm-api` that come with it. The enforcer execution `question-loop` of the root POM admits them, and
+  `QuestionLoopBuildGuardsIT` controls it with a fixture that depends on `pm-runtime` and one that depends on another
+  module of the product.
+
+== Alternatives Considered
+
+1. *Restating the arguments in the driver.* Not taken: the driver would then follow the runtime's confinement by hand,
+   and a change of the runtime would leave the measurement launching workers that the runtime would not.
+2. *Launching a worker with the composition the runtime gives a worker* (`JobConfinementComposer.forJob`, the listed
+   read set with `--listed-read`). Not taken: `pm-exec` as deployed takes `--write`, `--read` and `--deny-read` only, and
+   `forJob` needs an enrolment of a project, which the measurement has none of.
+
+== Consequences
+
+* The measurement on Linux runs workers under the enumerated read set with the runtime's denied paths; a worker does not
+  read the stub's directory.
+* A change of the runtime's denied paths reaches the measurement with the next `SNAPSHOT` of `pm-mcp-core`; a change of
+  `JobConfinement` or `JobConfinementComposer` that the driver uses is a change this repository has to follow.
+* The measurement now has a class path dependency on a module of `pm-mcp-core`, which ADR 002 of the repository ruled
+  out; the rule of the root POM names the two modules and their reason.
+
+== Source
+
+* Work package `links-and-linux-launch`, step 1
+* link:../../../../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[Repository ADR 002]
+* Developer documentation: link:../../developer/question-loop-measurement.adoc[`question-loop-measurement.adoc`] § Workers

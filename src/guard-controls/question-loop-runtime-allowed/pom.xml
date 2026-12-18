@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!-- Positive control of the enforcer rule `question-loop` of the root POM: pm-runtime is a module of the product
+         the rule admits beside pm-exec, and pm-core and pm-api come with it, so this project passes. QuestionLoopBuildGuardsIT of pm-question-loop builds it and expects
+         the rule to run and to pass, so that the failing control is no accident of the fixture. -->
+    <parent>
+        <groupId>de.planmarshall</groupId>
+        <artifactId>pm-mcp-verification</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../../pom.xml</relativePath>
+    </parent>
+    <artifactId>guard-control-question-loop-runtime-allowed</artifactId>
+    <packaging>pom</packaging>
+    <name>guard-control-question-loop-runtime-allowed</name>
+    <properties>
+        <pm.guard.question-loop.skip>false</pm.guard.question-loop.skip>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>de.planmarshall</groupId>
+            <artifactId>pm-runtime</artifactId>
+            <version>${version.pm-mcp-core}</version>
+        </dependency>
+    </dependencies>
+</project>

@@ -101,6 +101,13 @@
                 <artifactId>git-core</artifactId>
                 <version>${version.git-document-repository}</version>
             </dependency>
+            <!-- pm-runtime of pm-mcp-core: the launch confinement of a worker (JobConfinement, JobConfinementComposer),
+                 which the driver of the question-loop measurement builds its Linux pm-exec arguments from -->
+            <dependency>
+                <groupId>de.planmarshall</groupId>
+                <artifactId>pm-runtime</artifactId>
+                <version>${version.pm-mcp-core}</version>
+            </dependency>
             <!-- The launcher of the workers of the question-loop measurement -->
             <dependency>
                 <groupId>de.planmarshall</groupId>
@@ -183,8 +190,8 @@
                             </rules>
                         </configuration>
                     </execution>
-                    <!-- pm-question-loop: pm-exec of pm-mcp-clients alone among the modules of the product. Switched on
-                         in its POM. -->
+                    <!-- pm-question-loop: pm-exec of pm-mcp-clients and pm-runtime of pm-mcp-core, with the pm-core and
+                         pm-api that pm-runtime brings. Switched on in its POM. -->
                     <execution>
                         <id>question-loop</id>
                         <phase>validate</phase>
@@ -200,8 +207,12 @@
                                     </excludes>
                                     <includes>
                                         <include>de.planmarshall:pm-exec</include>
+                                        <include>de.planmarshall:pm-runtime</include>
+                                        <!-- the transitive part of pm-runtime -->
+                                        <include>de.planmarshall:pm-core</include>
+                                        <include>de.planmarshall:pm-api</include>
                                     </includes>
-                                    <message>pm-question-loop depends on pm-exec alone among the modules of the product.</message>
+                                    <message>pm-question-loop depends on pm-exec (the launcher) and pm-runtime (the confinement of a worker launch) alone among the modules of the product.</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

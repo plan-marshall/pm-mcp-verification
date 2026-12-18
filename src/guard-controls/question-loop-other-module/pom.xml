@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <!-- Control of the enforcer rule `question-loop` of the root POM: this project is no module of the build and
          must fail. QuestionLoopBuildGuardsIT of pm-question-loop builds it and expects the failure. The dependency
-         is a module of the product other than pm-exec (here pm-core of pm-mcp-core). -->
+         is a module of the product the rule does not admit (here the parent POM of the product). -->
     <parent>
         <groupId>de.planmarshall</groupId>
         <artifactId>pm-mcp-verification</artifactId>
@@ -19,7 +19,9 @@
     <dependencies>
         <dependency>
             <groupId>de.planmarshall</groupId>
-            <artifactId>pm-core</artifactId>
+            <artifactId>pm-mcp-parent</artifactId>
+            <version>0.1.2</version>
+            <type>pom</type>
         </dependency>
     </dependencies>
 </project>

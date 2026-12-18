@@ -26,17 +26,18 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Control of the enforcer rule {@code question-loop} of the root POM: the measurement depends on {@code pm-exec} of
- * {@code pm-mcp-clients} alone among the modules of the product, because it starts its workers through it and uses
- * nothing else of the product. A fixture project below {@code src/guard-controls} that depends on another module of the
- * product fails the build in that execution with the rule's message; a fixture that depends on {@code pm-exec} passes
- * it, and the execution runs. A rule that never fails proves nothing, and a rule that never runs would fail nothing.
+ * {@code pm-mcp-clients} and {@code pm-runtime} of {@code pm-mcp-core} alone among the modules of the product: it starts
+ * its workers through the first and builds their Linux arguments from the confinement of the second. A fixture project
+ * below {@code src/guard-controls} that depends on another module of the product fails the build in that execution with
+ * the rule's message; a fixture that depends on {@code pm-exec}, and one that depends on {@code pm-runtime}, pass it,
+ * and the execution runs. A rule that never fails proves nothing, and a rule that never runs would fail nothing.
  */
 // Every datum of this class is a contract: the fixtures and the rule's execution id and message are the root POM's.
 @DisplayName("Build guard of the repository")
 class QuestionLoopBuildGuardsIT {
 
     private static final String EXECUTION = "enforce (question-loop)";
-    private static final String MESSAGE = "pm-question-loop depends on pm-exec alone among the modules of the product.";
+    private static final String MESSAGE = "pm-question-loop depends on pm-exec (the launcher) and pm-runtime (the confinement of a worker launch) alone among the modules of the product.";
 
     private record Build(int exitValue, String output) {
     }
@@ -57,6 +58,17 @@ class QuestionLoopBuildGuardsIT {
     @DisplayName("a fixture that depends on pm-exec alone passes the rule, and the rule runs")
     void fixturePasses(@TempDir Path temp) throws Exception {
         var build = build("question-loop-exec-allowed", temp);
+        var output = build.output();
+
+        assertEquals(0, build.exitValue(), output);
+        assertTrue(output.contains(EXECUTION), output);
+        assertTrue(output.contains("BUILD SUCCESS"), output);
+    }
+
+    @Test
+    @DisplayName("a fixture that depends on pm-runtime passes the rule, and the rule runs")
+    void runtimeFixturePasses(@TempDir Path temp) throws Exception {
+        var build = build("question-loop-runtime-allowed", temp);
         var output = build.output();
 
         assertEquals(0, build.exitValue(), output);

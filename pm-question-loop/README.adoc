@@ -10,8 +10,8 @@ harness logins and spends their budget, so nothing of it is shipped, no reposito
 harness (link:../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[ADR 002]). What the module
 may depend on is stated in the
 https://github.com/plan-marshall/plan-marshall-documentation/blob/main/doc/specification/module-structure.adoc[Module Structure Specification];
-the enforcer execution `question-loop` of the root POM lets it depend on `pm-exec` alone among the modules of the
-product, at runtime scope.
+the enforcer execution `question-loop` of the root POM lets it depend on `pm-exec` (at runtime scope) and `pm-runtime`
+(at test scope, for the launch confinement of a worker on Linux) alone among the modules of the product.
 
 == Packages
 
@@ -36,7 +36,7 @@ Run from the root of the repository:
 * Coverage: `./mvnw verify -Pcoverage`. The classes of the measurement are copied from the test classes into the classes
   directory the JaCoCo check reads, so the bar of 80 % holds for them; `QuestionLoopMeasurement.Session`, which drives a
   live harness, is the one named exclusion.
-* The control of the enforcer rule `question-loop`: `QuestionLoopBuildGuardsIT` builds the two fixture projects below
+* The control of the enforcer rule `question-loop`: `QuestionLoopBuildGuardsIT` builds the three fixture projects below
   `src/guard-controls/` in the `verify` phase.
 * A measured run, with the operator's harness logins and the corpus cache that `./mvnw verify -Pcorpus` writes to
   `pm-corpus-sources/target/corpus-cache` of this checkout: set the gate property of what to run, for example
@@ -50,3 +50,5 @@ Run from the root of the repository:
 == ADRs
 
 The decision that places the measurement here is link:../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[ADR 002 of the repository].
+The decisions of the package `driver` are in link:doc/adr/driver/[`doc/adr/driver/`]: ADR 001, the Linux launch takes its
+confinement from the runtime.

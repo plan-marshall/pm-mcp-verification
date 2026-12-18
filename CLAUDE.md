@@ -110,8 +110,9 @@ its own pull request. The log messages of the modules are listed in `doc/LogMess
   `pm-question-loop` alone depends on one client binary module, `pm-exec`.
 - `pm-corpus-sources` depends on `pm-core` and `pm-api` alone among the modules of the product (the enforcer execution
   `corpus-sources` of the root POM).
-- `pm-question-loop` depends on `pm-exec` of `pm-mcp-clients` alone among the modules of the product, at runtime scope
-  (the enforcer execution `question-loop` of the root POM); no module of `pm-mcp-core` or `plan-marshall-mcp`.
+- `pm-question-loop` depends on `pm-exec` of `pm-mcp-clients` (runtime scope) and on `pm-runtime` of `pm-mcp-core`
+  (test scope, with the `pm-core` and `pm-api` that come with it) alone among the modules of the product (the enforcer
+  execution `question-loop` of the root POM); no other module of `pm-mcp-core`, none of `plan-marshall-mcp`.
 - The coordinates of the product come from the organisation registry: `.mvn/settings.xml` lists it before Maven
   Central, and the group id filter of `.mvn/rrf` (switched on in `.mvn/maven.config`) lets it be asked for
   `de.planmarshall` only. This check is inherited from the parent POM.

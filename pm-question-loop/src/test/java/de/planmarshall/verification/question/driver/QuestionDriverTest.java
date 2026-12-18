@@ -26,6 +26,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -37,6 +38,8 @@ import java.util.function.Predicate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.planmarshall.runtime.job.JobConfinement;
+import de.planmarshall.runtime.job.JobConfinementComposer;
 import de.planmarshall.verification.question.driver.QuestionDriver.Launch;
 import de.planmarshall.verification.question.driver.QuestionDriver.RecoveryStep;
 import de.planmarshall.verification.question.driver.QuestionDriver.Settings;
@@ -1509,6 +1512,47 @@ class QuestionDriverTest {
             } finally {
                 System.setProperty("user.home", previous);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("the pm-exec arguments of a worker launch")
+    class Confinement {
+
+        private static final Path BUS = Path.of("/run/user/1000/bus");
+
+        private JobConfinementComposer composer(Path base) {
+            return JobConfinementComposer.standard(base, BUS);
+        }
+
+        @Test
+        @DisplayName("on Linux they are the runtime's: write set, the stub's socket as --read, the denied paths")
+        void linux() {
+            var base = directory.resolve("stub");
+            var socket = Path.of("/tmp", "pmq-conf.sock");
+            var writes = List.of(directory.resolve("workers/w1"), Path.of("/tmp"), Path.of("/dev"));
+
+            var arguments = QuestionDriver.confinement(true, composer(base), writes, socket);
+
+            var expected = new JobConfinement(writes, List.of(socket), List.of(), List.of(base, BUS,
+                    Path.of("/var/run/docker.sock"), Path.of("/run/docker.sock"), Path.of("/run/docker/docker.sock"),
+                    Path.of("/run/user/1000/docker.sock"))).launcherArguments();
+            assertAll(() -> assertEquals(expected, arguments, "the arguments must be the runtime's"),
+                    () -> assertTrue(arguments.contains("--deny-read"), "pm-exec requires --deny-read on Linux"),
+                    () -> assertTrue(Collections.indexOfSubList(arguments, List.of("--deny-read", base.toString())) >= 0,
+                            "the base of the measurement must be denied"),
+                    () -> assertTrue(Collections.indexOfSubList(arguments, List.of("--read", socket.toString())) >= 0,
+                            "the stub's socket must be a read path"),
+                    () -> assertTrue(Collections.indexOfSubList(arguments,
+                            List.of("--write", writes.getFirst().toString())) >= 0,
+                            "the worker directory must be writable"));
+        }
+
+        @Test
+        @DisplayName("on macOS they are none, so its launch is unchanged")
+        void macOs() {
+            assertEquals(List.of(), QuestionDriver.confinement(false, composer(directory.resolve("stub")),
+                    List.of(directory), Path.of("/tmp", "pmq-conf.sock")), "macOS must keep its launch unchanged");
         }
     }
 
