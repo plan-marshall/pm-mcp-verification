@@ -41,6 +41,7 @@ import de.planmarshall.core.role.corpus.ImportedItem.ReviewStatus;
 import de.planmarshall.core.role.corpus.ImportedItem.RubricItem;
 import de.planmarshall.core.role.corpus.ImportedItem.Target;
 import de.planmarshall.core.role.corpus.ImportedItemCodec;
+import de.planmarshall.core.role.corpus.NonLatinDigits;
 
 /**
  * The generation of a corpus item from one selected row of a fetched source (PM-WORK-6): the overlay frames the item,

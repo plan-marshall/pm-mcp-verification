@@ -21,6 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.planmarshall.core.role.corpus.NonLatinDigits;
+
 /**
  * The outcome of a fetch step (PM-WORK-6, PM-EXEC-5): its detail never carries the user information of a URI.
  */
