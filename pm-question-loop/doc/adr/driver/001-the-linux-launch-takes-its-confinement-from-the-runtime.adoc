@@ -54,4 +54,4 @@ excluded from the read set.
 
 * Work package `links-and-linux-launch`, step 1
 * link:../../../../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[Repository ADR 002]
-* Developer documentation: link:../../developer/question-loop-measurement.adoc[`question-loop-measurement.adoc`] § Workers
+* Developer documentation: link:../../developer/question-loop-measurement.adoc[`question-loop-measurement.adoc`] § Launching a Worker
