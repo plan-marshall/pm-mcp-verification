@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import de.planmarshall.core.role.corpus.NonLatinDigits;
 import de.planmarshall.corpus.sources.SourceRow.MalformedSource;
 
 /**

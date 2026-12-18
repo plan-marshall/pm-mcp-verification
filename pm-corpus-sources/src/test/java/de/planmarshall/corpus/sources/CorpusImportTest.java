@@ -65,6 +65,7 @@ import de.planmarshall.core.role.corpus.ImportedItem.RubricItem;
 import de.planmarshall.core.role.corpus.ImportedItem.Target;
 import de.planmarshall.core.role.corpus.ImportedItemCodec;
 import de.planmarshall.core.role.corpus.JsonValue;
+import de.planmarshall.core.role.corpus.NonLatinDigits;
 import de.planmarshall.corpus.sources.ImportResult.CoveredSource;
 import de.planmarshall.corpus.sources.ImportResult.MissedSource;
 import de.planmarshall.corpus.sources.ImportResult.Reason;

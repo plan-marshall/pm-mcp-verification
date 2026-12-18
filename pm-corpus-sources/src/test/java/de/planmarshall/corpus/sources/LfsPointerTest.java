@@ -26,6 +26,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.planmarshall.core.role.corpus.NonLatinDigits;
+
 /**
  * A Git LFS pointer file (PM-WORK-6): exactly the pointer of the specification v1 is read with its oid and size;
  * anything else is not a pointer.

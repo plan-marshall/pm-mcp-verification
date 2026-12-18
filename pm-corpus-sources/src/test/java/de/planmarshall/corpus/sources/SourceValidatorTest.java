@@ -51,6 +51,7 @@ import de.planmarshall.core.role.corpus.ImportedItem.Target;
 import de.planmarshall.core.role.corpus.ImportedItemCodec;
 import de.planmarshall.core.role.corpus.JsonValue;
 import de.planmarshall.core.role.corpus.JsonValue.JsonObject;
+import de.planmarshall.core.role.corpus.NonLatinDigits;
 import de.planmarshall.core.role.corpus.SchemaSubset;
 import de.planmarshall.corpus.sources.SourceManifest.FetchKind;
 import de.planmarshall.corpus.sources.SourceManifest.SourceFile;
