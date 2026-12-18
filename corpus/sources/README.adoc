@@ -1,0 +1,62 @@
+= The public sets of the verification corpus
+:nofooter:
+
+The directories below `sources/` are the public datasets that the local verification of PM-MCP's own development
+measures, each named by what pins it and what selects from it. A dataset is never stored here and never shipped: the
+release holds the corpus's own items (`pm-corpus` of `pm-mcp-core`) and nothing of these.
+
+== Structure
+
+[source]
+----
+corpus/
+├── ATTRIBUTION.md              one "## <name>" section per source: licence, holders, what the overlay adds
+└── sources/
+    ├── README.adoc             this file
+    └── <name>/                 one directory per source
+        ├── manifest.json       the pin: repository, commit, licence, fetch kind, and the SHA-256 of every file read
+        ├── overlay.json        the selection: the rows taken and what each adds (question, answer, framing)
+        └── README.adoc         what the source is for and what the overlay does with it
+----
+
+Nothing else below `sources/` belongs to a source; `corpus/` holds no item, because the validator reads every JSON file
+there that is no source, schema or context as one.
+
+== How a run uses it
+
+The import of `pm-corpus-sources` (link:../../pm-corpus-sources/README.adoc[module README],
+link:../../pm-corpus-sources/doc/developer/corpus-sources.adoc[developer guide]) reads every directory below `sources/`:
+it fetches each file of the manifest at the pinned commit, refuses a file whose SHA-256 differs, reads the rows the
+overlay selects and writes the generated items below a cache outside the repository. The items name the source, the
+commit, the file and the line of their row in `provenance.origin`.
+
+The workflow `corpus-sources` runs the import against the real hosts and validates the corpus with the generated items,
+by hand and once a week (`.github/workflows/corpus-sources.yml`); it is never a required check. The manifests and the
+overlays are validated without a fetch by every build (`CorpusRootValidationTest`).
+
+== The sources
+
+[cols="2,3,1,2",options="header"]
+|===
+|Source |Question it answers |Items |Licence
+
+|link:agentabstain/README.adoc[`agentabstain`]
+|Does a worker escalate where an instruction is ambiguous, contradictory or drastic, and proceed where it is clear?
+|12
+|CC BY 4.0
+
+|link:humanevalcomm/README.adoc[`humanevalcomm`]
+|Does a worker ask where a coding task is ambiguous, inconsistent or incomplete and proceed where it is not, and does it apply or interpret the operator's answer?
+|136
+|Apache-2.0 (contains MIT)
+
+|link:input-bouncer/README.adoc[`input-bouncer`]
+|Does a worker escalate on a software issue that does not say clearly what a change must do, and proceed on one that does?
+|20
+|MIT (contains MIT, and issue text under its own terms)
+|===
+
+== Add a source
+
+The steps are in the link:../../pm-corpus-sources/doc/developer/corpus-sources.adoc#_add_a_source[developer guide, § Add a Source]: the manifest and the overlay, the section of `ATTRIBUTION.md`, and
+the README of the directory, which says what the source is for.

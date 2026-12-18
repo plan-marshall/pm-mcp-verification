@@ -40,7 +40,8 @@ what every repository is set up with, how the work is planned as work packages, 
   `corpus/ATTRIBUTION.md` holds its section. Sub-sources of an aggregate set are checked one by one.
 - **Nothing of it reaches an operator's machine** (PM-WORK-6): nothing here is shipped, deployed or depended on.
 - **The corpus root is `corpus/`.** The validator reads every JSON file below the corpus root outside `schema/`,
-  `context/` and `sources/` as an item, so nothing but `sources/`, `ATTRIBUTION.md` and `schema/` belongs there.
+  `context/` and `sources/` as an item, so nothing but `sources/` and `ATTRIBUTION.md` belongs there. The item schema is
+  a resource of `pm-core`; no copy of it lives here.
 
 ## Module Documentation
 

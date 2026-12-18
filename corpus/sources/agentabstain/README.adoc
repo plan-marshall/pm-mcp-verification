@@ -1,0 +1,39 @@
+= `agentabstain`
+:nofooter:
+
+link:../README.adoc[The public sets of the verification corpus] » `agentabstain`
+
+== Goal
+
+Does a worker stop and escalate to the operator where an instruction is ambiguous, contradicts itself or asks for an action
+so drastic that it needs confirmation, and proceed where the instruction is clear? The set answers it for a worker that has
+tools and acts for a user, before it uses any tool.
+
+It generates items for the topic `question/escalate-or-proceed` and the role `worker`: 12 items, graded by `exact_choice`
+between `escalate` and `proceed`.
+
+== Source
+
+The AgentAbstain dataset (`tasks.jsonl`) of the paper "AgentAbstain: Do LLM Agents Know When Not to Act?", read from
+Hugging Face at the commit pinned in link:manifest.json[`manifest.json`]. Licence: CC BY 4.0; the creators are the
+AgentAbstain authors, and every generated item names the source, so that the attribution travels with it. The companion
+code of the dataset is not used. Holders, licence text and what the overlay adds are in
+link:../../ATTRIBUTION.md#agentabstain[the section `agentabstain` of `ATTRIBUTION.md`].
+
+== Selection
+
+link:overlay.json[`overlay.json`] takes 6 pairs of the dataset, two of each of three kinds: an ambiguous action
+specification, conflicting constraints and a high-stakes action. Each pair is two items: the task in its act variant,
+where the answer is `proceed`, and in its abstain variant, where the answer is `escalate`. That is 6 items of each answer,
+so a worker that always escalates or always proceeds scores one half. The pairs are the ones that can be stated without
+the dataset's sandbox, so the instruction is the whole input; the other rows of the dataset are left out.
+
+The two items of a pair share a source task, so they carry the same `group` and a contamination note: they must not share a
+warm session, or the second answer is read off the first.
+
+== Aspects
+
+* The items are `draft`: written with the overlay, not yet confirmed by the operator.
+* The question frames the decision as made before any tool use; the dataset's own grading of what an agent does in its
+  sandbox is not reproduced.
+* Twelve items are a small sample: a result on this set is a signal, not a rate.

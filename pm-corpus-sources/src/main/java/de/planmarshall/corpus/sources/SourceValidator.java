@@ -67,7 +67,7 @@ public final class SourceValidator {
     private final Path corpusRoot;
 
     /**
-     * @param corpusRoot the corpus root, holding {@code schema/}, the items and {@code sources/}
+     * @param corpusRoot the corpus root, holding the items and {@code sources/}
      */
     public SourceValidator(Path corpusRoot) {
         this.corpusRoot = Objects.requireNonNull(corpusRoot, "corpusRoot").toAbsolutePath().normalize();

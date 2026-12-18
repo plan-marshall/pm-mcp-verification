@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!-- Positive control of the enforcer rule `corpus-sources` of the root POM: pm-core is the module of the product
+         the rule admits, so this project passes. BuildGuardsIT of pm-corpus-sources builds it and expects the rule to
+         run and to pass, so that the failing control above is no accident of the fixture. -->
+    <parent>
+        <groupId>de.planmarshall</groupId>
+        <artifactId>pm-mcp-verification</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../../pom.xml</relativePath>
+    </parent>
+    <artifactId>guard-control-corpus-sources-core-allowed</artifactId>
+    <packaging>pom</packaging>
+    <name>guard-control-corpus-sources-core-allowed</name>
+    <properties>
+        <pm.guard.corpus-sources.skip>false</pm.guard.corpus-sources.skip>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>de.planmarshall</groupId>
+            <artifactId>pm-core</artifactId>
+        </dependency>
+    </dependencies>
+</project>

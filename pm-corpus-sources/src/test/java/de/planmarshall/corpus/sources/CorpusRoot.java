@@ -19,8 +19,8 @@ import java.nio.file.Path;
  * Names the corpus root of this repository, the directory {@code corpus/} (test helper).
  * <p>
  * The directory is named by the system property {@value #PROPERTY}, which the POM of the module passes to every test
- * run. The corpus root holds {@code sources/}, {@code ATTRIBUTION.md} and the item schema {@code schema/}, and nothing
- * else: the validator reads every JSON file below it that is no source, schema or context as an item.
+ * run. The corpus root holds {@code sources/} and {@code ATTRIBUTION.md}, and nothing else: the validator reads every
+ * JSON file below it that is no source, schema or context as an item, and the item schema is a resource of {@code pm-core}.
  */
 // Every datum of this class is a contract: the property name of the build and the directory the build names with it.
 final class CorpusRoot {
