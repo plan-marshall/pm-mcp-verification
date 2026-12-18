@@ -34,6 +34,13 @@
             <artifactId>pm-exec</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- The launch confinement of a worker (JobConfinement of pm-runtime), which QuestionDriver builds its
+             pm-exec arguments from on Linux; the driver lives in the test sources, so the scope is test. -->
+        <dependency>
+            <groupId>de.planmarshall</groupId>
+            <artifactId>pm-runtime</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

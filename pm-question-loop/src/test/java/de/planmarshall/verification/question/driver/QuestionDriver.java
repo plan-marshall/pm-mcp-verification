@@ -48,6 +48,9 @@ import java.util.stream.Stream;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.planmarshall.core.store.JobId;
+import de.planmarshall.runtime.job.JobConfinement;
+import de.planmarshall.runtime.job.JobConfinementComposer;
 import de.planmarshall.verification.question.stub.QuestionStub;
 import de.planmarshall.verification.question.stub.QuestionStub.PartAnswer;
 import de.planmarshall.verification.question.stub.QuestionStub.TaskSpec;
@@ -2494,12 +2497,8 @@ public final class QuestionDriver implements AutoCloseable {
         var output = settings.runDir().resolve("output-" + label + ".jsonl");
         var environment = workerEnvironment(launch, relayLog);
         var command = new ArrayList<>(settings.exec());
-        if (LINUX) {
-            for (var path : writeSet(directory)) {
-                command.add("--write");
-                command.add(path.toString());
-            }
-        }
+        command.addAll(confinement(LINUX, JobConfinementComposer.standard(stubSettings.directory()),
+                launchWrites(directory), stubSettings.socket()));
         command.add("--");
         command.addAll(harnessCommand(host, launch, directory, environment));
         var builder = new ProcessBuilder(command).directory(directory.toFile())
@@ -2616,6 +2615,41 @@ public final class QuestionDriver implements AutoCloseable {
             Files.copy(login, target, StandardCopyOption.COPY_ATTRIBUTES);
         }
         return dataHome;
+    }
+
+    /**
+     * The {@code pm-exec} arguments of a worker launch on Linux, which refuses a launch without {@code --deny-read}. They
+     * are the arguments the runtime gives a launch, composed by {@link JobConfinement} of {@code pm-runtime}: the paths
+     * the runtime denies a job ({@code <PM_MCP_BASE>}, the session bus socket and the container engine's sockets) with
+     * the base directory of the measurement, the stub's directory, in the place of {@code <PM_MCP_BASE>}; the
+     * {@code writes} as the write set; the stub's socket as a {@code --read} path, which from Landlock ABI 9 decides
+     * whether the relay may connect to it. macOS gives {@code pm-exec} none of them.
+     *
+     * @param linux    whether the launch is on Linux
+     * @param composer the runtime's composer, on the stub's directory as the base
+     * @param writes   the write set
+     * @param socket   the stub's socket
+     * @return the arguments before the {@code --} separator
+     */
+    static List<String> confinement(boolean linux, JobConfinementComposer composer, List<Path> writes, Path socket) {
+        if (!linux) {
+            return List.of();
+        }
+        // the denied paths are the runtime's: a probe job is composed with the enumerated read set and nothing else
+        var denied = composer.forProbe(JobId.random(JobId.Kind.PROBE), null, List.of(), false, List.of())
+                .deniedPaths();
+        return new JobConfinement(writes, List.of(socket), List.of(), denied).launcherArguments();
+    }
+
+    /**
+     * @param directory the worker directory
+     * @return the write set of a launch: the worker's ({@link #writeSet}) and the directory of the relay's log, which
+     *         the relay writes from inside the worker's confinement
+     */
+    private List<Path> launchWrites(Path directory) {
+        var writes = writeSet(directory);
+        writes.add(settings.runDir());
+        return writes;
     }
 
     private List<Path> writeSet(Path directory) {
