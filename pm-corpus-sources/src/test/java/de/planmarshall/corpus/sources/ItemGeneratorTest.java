@@ -33,6 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import de.planmarshall.core.SchemaValidation;
+import de.planmarshall.core.role.corpus.CorpusValidator;
 import de.planmarshall.core.role.corpus.ImportedItem;
 import de.planmarshall.core.role.corpus.ImportedItem.GradingMethod;
 import de.planmarshall.core.role.corpus.ImportedItem.Origin;
@@ -160,6 +161,17 @@ class ItemGeneratorTest {
 
             assertEquals(List.of(), violations(ImportedItemCodec.write(item)),
                     "the generated item is valid against its schema");
+        }
+
+        @Test
+        @DisplayName("names the item schema of pm-core by its id in $schema")
+        void namesTheSchema() {
+            var item = generate(overlay().rows().getFirst(), fields());
+
+            var text = new String(ImportedItemCodec.write(item), UTF_8);
+
+            assertTrue(text.contains("\"$schema\" : \"" + CorpusValidator.ITEM_SCHEMA_ID + "\""),
+                    "the generated item names the shared item schema");
         }
     }
 

@@ -1,0 +1,39 @@
+= `input-bouncer`
+:nofooter:
+
+link:../README.adoc[The public sets of the verification corpus] » `input-bouncer`
+
+== Goal
+
+Does a worker escalate to the operator on a software issue that does not say clearly what a successful change must do, and
+proceed on one that does? The items are real GitHub issues, so the question is the one a worker meets when a plan is
+built from an issue.
+
+It generates 20 items for the topic `question/escalate-or-proceed` and the role `worker`, graded by `exact_choice`
+between `escalate` and `proceed`: 10 of each answer.
+
+== Source
+
+The `input-bouncer` dataset of BouncerBench (`test.csv`, stored in Git LFS), read from Hugging Face at the commit pinned in
+link:manifest.json[`manifest.json`]; paper "BouncerBench". Licence: MIT, as the dataset card declares it; the holders are the
+BouncerBench authors. The set contains tasks of SWE-bench (MIT, Copyright (c) 2023 Carlos E Jimenez, John Yang, Alexander
+Wettig, Shunyu Yao, Kexin Pei, Ofir Press and Karthik R Narasimhan), and the text of the GitHub issues of the SWE-bench
+repositories, which stays under the terms of its projects and authors. Holders, licence texts and what the overlay adds are
+in link:../../ATTRIBUTION.md#input-bouncer[the section `input-bouncer` of `ATTRIBUTION.md`].
+
+== Selection
+
+link:overlay.json[`overlay.json`] selects rows by the instance id (`key_field` `instance_id`): 10 issues to escalate on and
+10 to proceed on. The issue text is the item's facts; the overlay writes the answer from the dataset's labels and a
+rationale for each issue. The sample is balanced, so a worker that always escalates or always proceeds scores one half.
+The rest of the rows of the dataset are left out. The lite variant of BouncerBench is not used (see `ATTRIBUTION.md`).
+
+== Aspects
+
+* The file is stored in Git LFS. The manifest pins the SHA-256 of the file itself, so the import takes the pointer from the
+  repository at the pinned commit, downloads the object from the LFS endpoint over HTTP, never through a git filter driver,
+  and refuses an object whose hash differs.
+* The issue text is content taken from elsewhere: the licence of the dataset covers what its authors hold, and the issues
+  stay under the terms of their projects. Nothing of it is stored in this repository.
+* The items are `draft`: written with the overlay, not yet confirmed by the operator.
+* Twenty items are a small sample: a result on this set is a signal, not a rate.

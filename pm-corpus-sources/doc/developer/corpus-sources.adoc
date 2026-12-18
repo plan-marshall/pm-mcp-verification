@@ -34,7 +34,6 @@ _Requirements:_ link:{req}/16-model-work.adoc#PM-WORK-6[PM-WORK-6]
 [source]
 ----
 <corpus root>                              corpus/ of pm-mcp-verification: nothing else is below it
-├── schema/verification-item.schema.json   the item schema, read by the validator from the root
 ├── ATTRIBUTION.md                         one "## <name>" section per source
 └── sources/<name>/                        one directory per source (no items)
     ├── manifest.json                      SourceManifest: repository, pinned commit, licence, fetch, files
@@ -303,6 +302,8 @@ link:{test}/HuggingFaceSourceRepositoryTest.java[`HuggingFaceSourceRepositoryTes
 
 [horizontal]
 link:{test}/CorpusRootValidationTest.java[`CorpusRootValidationTest`]:: `SourceValidator` accepts the corpus root of this repository, the directory `corpus/` named by `pm.corpus.root` (passed to Surefire by the module's POM): the manifests and overlays of its sources, their attribution and no file of a source stored below it. It reads no dataset and runs in every build.
+link:{test}/SourceReadmesTest.java[`SourceReadmesTest`]:: `corpus/sources/` has a `README.adoc`, so has every source below it, the overview links each of them, and every relative link of these files reaches a file of the checkout and, where it names an anchor, a heading of that file; a source without its README and a link to a missing file or heading are reported (the matched controls).
+link:{test}/BuildGuardsIT.java[`BuildGuardsIT`]:: The control of the enforcer execution `corpus-sources` (an integration test, run by `verify`): the fixture `src/guard-controls/corpus-sources-product-module`, which depends on a module of the product other than `pm-core` and `pm-api`, fails the build in that execution with its message, and the fixture `corpus-sources-core-allowed`, which depends on `pm-core`, passes it with the execution run. The test fails when the execution is removed from the root POM.
 link:{test}/RepositoryHoldsNoSourceFileTest.java[`RepositoryHoldsNoSourceFileTest`]:: No file of the repository outside `.git`, `target` and `.plan` has the SHA-256 that a manifest pins for a file of a source; a control writes a copy into a temporary repository and finds it.
 link:{test}/CorpusSourcesTest.java[`CorpusSourcesTest`]:: The corpus test (tag `corpus`): `CorpusImport` fetches every source of `corpus/sources/` at its pin from its host, the validator checks the corpus root and the generated items, and each topic has as many items as its overlay has rows. It needs the host of the sets and runs with the Maven profile `corpus` only (`./mvnw verify -Pcorpus`), by hand and in the workflow `corpus-sources.yml` once a week, never as a required check.
 link:{test}/log/CorpusSourcesLogMessagesTest.java[`CorpusSourcesLogMessagesTest`]:: Every record lies in the range of its level, carries the prefix and its template, and the committed listing `doc/log-messages/pm-corpus-sources.adoc` is the holder's current generation.
@@ -330,6 +331,7 @@ _Requirements:_ link:{req}/16-model-work.adoc#PM-WORK-6[PM-WORK-6]
 . Fetch the file at the pinned commit into a directory outside the repository, check its SHA-256, and read the rows to select; never commit it, and never quote a row in a commit message or in a pull request body, which the squash merge turns into the commit message.
 . Write `corpus/sources/<name>/overlay.json` in the format of link:{res}/source-overlay.schema.json[`source-overlay.schema.json`]: per selected row its key (the value of `key_field`, or its position from 1 when `key_field` is `null`, as for a file whose key repeats) and the framing of its item. The task text and the facts come from the row through `{field}` templates; the overlay writes only what is ours (the question, the options, the reference and its rationale), after reading the row, with `review.status: draft`.
 . Add a section `## <name>` to `corpus/ATTRIBUTION.md` with the licence, the holders and what the overlay adds.
+. Write `corpus/sources/<name>/README.adoc` (goal, source, selection, aspects, as the existing ones) and add the source to the table of `corpus/sources/README.adoc`; `SourceReadmesTest` fails without them.
 . Run `./mvnw verify` (the validation of the corpus root) and the corpus test, and add the topic with its count to the table of topics of the corpus README.
 
 == Pitfalls

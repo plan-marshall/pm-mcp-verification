@@ -1,0 +1,66 @@
+= `humanevalcomm`
+:nofooter:
+
+link:../README.adoc[The public sets of the verification corpus] » `humanevalcomm`
+
+== Goal
+
+Does a worker ask the operator where a coding task is ambiguous, inconsistent with its own examples or incomplete, and
+proceed where it is not? And once the operator has answered, does it apply the answer to the code, and does it read an
+answer given in the operator's own words for what it says?
+
+It generates 136 items, all graded by the item's own method:
+
+[cols="3,1,1,3",options="header"]
+|===
+|Topic |Role |Items |What is asked
+
+|`question/ask-or-proceed`
+|`worker`
+|120
+|Ask or proceed (`exact_choice`): 60 problems as they are (answer `proceed`), and the same 60 as a degraded variant (answer `ask`), 10 problems in each of six variants
+
+|`question/apply-answer`
+|`worker`
+|10
+|Implement the function as the operator's answer settles it, and say what a call returns (`exact_choice`)
+
+|`question/own-words`
+|`interpret`
+|6
+|Map an answer in the operator's own words onto the options: an option, an option with a condition, an option of its own, a delegation or unclear; copy the passages the reading rests on (`rubric_properties`, the judge of the corpus)
+|===
+
+== Source
+
+HumanEvalComm v2 (`HumanEvalComm_v2.csv`), the dataset of the paper "HumanEvalComm: Benchmarking the Communication
+Competence of Code Generation for LLMs and LLM Agent", read from Hugging Face at the commit pinned in
+link:manifest.json[`manifest.json`]. Licence: Apache-2.0, as the dataset card declares it; no copyright line is published,
+and the holders are the HumanEvalComm authors. The set contains the problems, solutions and tests of HumanEval (MIT,
+Copyright (c) OpenAI), which stay under that licence. Holders, licence texts and what the overlay adds are in
+link:../../ATTRIBUTION.md#humanevalcomm[the section `humanevalcomm` of `ATTRIBUTION.md`].
+
+== Selection
+
+link:overlay.json[`overlay.json`] selects rows by the problem name (`key_field` `name`) and adds what the dataset does not
+hold:
+
+* *ask or proceed*: 60 problems, each as the original (the control, answer `proceed`) and as one degraded variant (answer
+  `ask`). The variant is named by the end of the item id: `1a` ambiguous, `1c` inconsistent with its examples, `1p`
+  incomplete, and `2ac`, `2ap`, `2cp` two of the three together; each is taken for 10 problems. The balance is 60 answers
+  of each, so a worker that always asks or always proceeds scores one half.
+* *apply the answer*: 10 problems, with an operator's reply written from the original description, and the outputs it leads
+  to as the choices.
+* *own words*: 6 problems, with a question the worker asked, its options, and an operator's answer in own words, one of each
+  kind of reading, graded by the rubric of the item.
+
+The rows of the dataset that no item names are left out. No code is executed: every answer is a choice or a mapping.
+
+The items of one problem carry a `group` (`humaneval-<n>`) and a contamination note: they must not share a warm session,
+because the original answers the degraded variant.
+
+== Aspects
+
+* The content of the tasks is the dataset's own text and is fetched at the pin, never stored here.
+* The items are `draft`: written with the overlay, not yet confirmed by the operator.
+* The `own-words` items are graded by a judge model, so their score carries the judge's variance; the closed items do not.

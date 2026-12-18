@@ -7,3 +7,11 @@ de/planmarshall/corpus/sources/testing/AssertionMessageScanTest.java fail suppli
 de/planmarshall/corpus/sources/CorpusSourcesTest.java assertEquals concatenation: the message is the report of the import's missed sources, built from the result at the time of the failure
 de/planmarshall/corpus/sources/CorpusSourcesTest.java assertEquals concatenation: the message is the list of the violations of the validator, built at the time of the failure
 de/planmarshall/corpus/sources/CorpusSourcesTest.java fail method reference: the message names the fetch kinds the manifests declare, formatted at the time of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertNotEquals identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertTrue identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertTrue identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertTrue identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertEquals identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertTrue identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java assertTrue identifier: the message is the output of the fixture build, which is the report of the failure
+de/planmarshall/corpus/sources/BuildGuardsIT.java fail identifier: the message is the log of the fixture build that did not end

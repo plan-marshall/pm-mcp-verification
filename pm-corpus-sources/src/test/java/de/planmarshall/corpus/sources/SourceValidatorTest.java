@@ -78,44 +78,6 @@ class SourceValidatorTest {
     /** An item id one code point over the schema's bound of 256: {@code "screening/"} and 243 letters, then the slug. */
     private static final String ID_OVER_BOUND = "screening/" + "a".repeat(243) + "/q-1";
 
-    /** The item schema of the fixture corpus: a closed schema of the keyword subset, written for this test. */
-    private static final String ITEM_SCHEMA = """
-            {"type":"object","additionalProperties":false,
-             "required":["schema_version","id","topic","role","title","input","target","grading","provenance",
-                         "review","canary"],
-             "properties":{
-              "schema_version":{"const":1},
-              "id":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+$"},
-              "topic":{"type":"string","pattern":"^[a-z0-9-]+(/[a-z0-9-]+)*$"},
-              "role":{"type":"string"},
-              "title":{"type":"string","maxLength":120},
-              "tags":{"type":"array","items":{"type":"string"}},
-              "group":{"type":"string"},
-              "input":{"type":"object","additionalProperties":false,"required":["question","facts"],"properties":{
-               "question":{"type":"string"},"facts":{"type":"string"},
-               "choices":{"type":["array","null"],"items":{"type":"string"},"minItems":2},"answer_schema":{"type":"object"},
-               "context":{"type":"array","items":{"type":"string","pattern":"^context/"}}}},
-              "target":{"type":"object","additionalProperties":false,"required":["rationale"],"properties":{
-               "answer":{},"rationale":{"type":"string"},"alternatives":{"type":"array","items":{"type":"string"}},
-               "items":{"type":"array","items":{"type":"object","additionalProperties":false,
-                "required":["id","description"],"properties":{"id":{"type":"string"},"description":{"type":"string"}}}},
-               "expected_empty":{"type":"boolean"}}},
-              "grading":{"type":"object","additionalProperties":false,"required":["method"],"properties":{
-               "method":{"enum":["exact_choice","label","rubric_items","rubric_properties"]},
-               "judge":{"type":"string"},"pass_threshold":{"type":"number","minimum":0,"maximum":1}}},
-              "provenance":{"type":"object","additionalProperties":false,"required":["kind","created","history"],
-               "properties":{"kind":{"enum":["hand-made","fetched","written"]},"created":{"type":"string"},
-                "origin":{"type":"object","additionalProperties":false,"required":["repository"],"properties":{
-                 "repository":{"type":"string"},"commit":{"type":"string"},"path":{"type":"string"},
-                 "line":{"type":"integer"}}},
-                "history":{"type":"array","items":{"type":"string"},"minItems":1}}},
-              "review":{"type":"object","additionalProperties":false,"required":["status"],"properties":{
-               "status":{"enum":["draft","confirmed"]},"by":{"type":"string"},"date":{"type":"string"},
-               "notes":{"type":"string"}}},
-              "contamination":{"type":"string"},
-              "canary":{"type":"string"}}}
-            """;
-
     private static final List<String> ITEM_MEMBERS = itemMembers();
 
     @TempDir
@@ -168,7 +130,6 @@ class SourceValidatorTest {
     @BeforeEach
     void validCorpus() throws IOException {
         fixture = new Fixture(base.resolve("corpus"), base.resolve("cache"));
-        fixture.write(CorpusValidator.ITEM_SCHEMA, ITEM_SCHEMA);
         fixture.write("context/rules.md", "# Rules\n\nAnswer with yes or no.\n");
         fixture.item(closedItem());
         fixture.item(rubricItem());
@@ -488,8 +449,6 @@ class SourceValidatorTest {
 
     static Stream<Arguments> brokenRules() {
         return Stream.of(
-                Arguments.of("the item schema is missing", CorpusValidator.ITEM_SCHEMA, Rule.ITEM_SCHEMA,
-                        (Mutation) f -> f.delete(CorpusValidator.ITEM_SCHEMA)),
                 Arguments.of("an item is no JSON", "screening/topic/broken", Rule.NOT_JSON,
                         (Mutation) f -> f.write("screening/topic/broken.json", "{")),
                 Arguments.of("an item has an undeclared member", ITEM_A, Rule.SCHEMA,
@@ -569,8 +528,6 @@ class SourceValidatorTest {
                         (Mutation) f -> f.write(OVERLAY, new String(SourceOverlayCodec.write(overlay("alpha",
                                 SOURCE_FILE)), UTF_8).replace("\"topic\" : \"screening/alpha\"",
                                 "\"topic\" : \"" + "a".repeat(253) + "\""))),
-                Arguments.of("a generated item has an id over its bound", ID_OVER_BOUND, Rule.IMPORTED_ITEM,
-                        (Mutation) f -> f.generated(with(importedItem(ID_OVER_BOUND), "title", "a short title"))),
                 Arguments.of("the manifest names another source", MANIFEST, Rule.MANIFEST,
                         (Mutation) f -> f.manifest(manifest("beta", SOURCE_FILE))),
                 Arguments.of("the manifest is no JSON", MANIFEST, Rule.MANIFEST, (Mutation) f -> f.write(MANIFEST, "[")),
@@ -589,6 +546,20 @@ class SourceValidatorTest {
                         Rule.ATTRIBUTION, (Mutation) f -> f.write(SourceValidator.ATTRIBUTION, "# Attribution\n")),
                 Arguments.of("ATTRIBUTION.md has the section twice", SourceValidator.ATTRIBUTION, Rule.ATTRIBUTION,
                         (Mutation) f -> f.write(SourceValidator.ATTRIBUTION, "## alpha\n\none\n\n## alpha\n\ntwo\n")));
+    }
+
+    @Test
+    @DisplayName("a generated item with an id over the bound breaks both schemas")
+    void idOverBoundBreaksBothSchemas() throws Exception {
+        fixture.generated(with(importedItem(ID_OVER_BOUND), "title", "a short title"));
+
+        var violations = validate();
+
+        assertAll(
+                () -> assertEquals(List.of(Rule.SCHEMA, Rule.IMPORTED_ITEM),
+                        violations.stream().map(CorpusViolation::rule).toList(), "both schemas refuse the id"),
+                () -> assertTrue(violations.stream().allMatch(violation -> ID_OVER_BOUND.equals(violation.subject())),
+                        "every violation names the item"));
     }
 
     @ParameterizedTest(name = "{0}")

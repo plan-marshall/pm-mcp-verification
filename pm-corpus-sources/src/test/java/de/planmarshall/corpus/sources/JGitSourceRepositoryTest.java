@@ -13,7 +13,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.git.document.core.JGitRepositoryOperations;
@@ -41,7 +40,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import de.planmarshall.core.SchemaResource;
-import de.planmarshall.core.role.corpus.CorpusValidator;
 import de.planmarshall.core.role.corpus.ImportedItem.Grading;
 import de.planmarshall.core.role.corpus.ImportedItem.GradingMethod;
 import de.planmarshall.core.role.corpus.ImportedItem.Review;
@@ -182,12 +180,6 @@ class JGitSourceRepositoryTest {
         // the attribution format: one heading per source, followed by its licence
         Files.writeString(corpus.resolve(SourceValidator.ATTRIBUTION),
                 "## " + ALPHA + "\n\n" + LICENCE + "\n\n## " + BETA + "\n\n" + LICENCE + "\n");
-        var schema = corpus.resolve(CorpusValidator.ITEM_SCHEMA);
-        Files.createDirectories(schema.getParent());
-        try (var in = CorpusValidator.class.getResourceAsStream("imported-item.schema.json")) {
-            assertNotNull(in, "the imported item schema of pm-core is found");
-            Files.write(schema, in.readAllBytes());
-        }
     }
 
     private void writeSource(SourceManifest manifest, SourceOverlay overlay) throws IOException {

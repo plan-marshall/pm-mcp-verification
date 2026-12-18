@@ -126,6 +126,17 @@
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
+            <!-- The control of the enforcer rule `corpus-sources` (BuildGuardsIT) builds fixture projects of the repository
+                 in the verify phase; the executions are the parent's. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <pm.root>${maven.multiModuleProjectDirectory}</pm.root>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
     <profiles>
