@@ -1,0 +1,52 @@
+= `pm-question-loop`
+:nofooter:
+
+`pm-question-loop` holds the question-loop measurement: how a worker asks a question and continues with the answer,
+measured with real harnesses (Claude Code, OpenCode, Antigravity) against its own stub MCP server (`QuestionStub`). It
+starts the workers headless through `pm-exec` of `pm-mcp-clients`, reads its loop tasks from the items that
+`pm-corpus-sources` generates into its cache, and writes the figures and verdicts of the rows Q1 to Q7 and R1 to R4 of
+the Evaluation Reference. Only the verification of the project's own development runs it: it needs the operator's
+harness logins and spends their budget, so nothing of it is shipped, no repository depends on it, and a build starts no
+harness (link:../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[ADR 002]). What the module
+may depend on is stated in the
+https://github.com/plan-marshall/plan-marshall-documentation/blob/main/doc/specification/module-structure.adoc[Module Structure Specification];
+the enforcer execution `question-loop` of the root POM lets it depend on `pm-exec` alone among the modules of the
+product, at runtime scope.
+
+== Packages
+
+All of them live in `src/test/java`, because the measurement is a JUnit entry and its code is part of the test tree.
+
+* `de.planmarshall.verification.question`: the entry of the measurement (`QuestionLoopMeasurement`), the re-aggregation
+  of a result from its records (`QuestionReaggregation`), the launch check of a harness (`HostLaunchSmokeTest`) and the
+  proof of the gate (`MeasurementGateTest`).
+* `stub`: the stub MCP server with its leases per generation, fencing and replay, and the relay the harness starts.
+* `driver`: the launch of the workers through `pm-exec`, the values of each harness, and the faults of R3.
+* `fixture`: the loop tasks generated from the corpus cache, the probe and the scenario recipes.
+* `result`: the figures, verdicts and bookkeeping of a measurement, the answer audit and the evidence store.
+
+== Build and Test
+
+Run from the root of the repository:
+
+* Tests: `./mvnw test -pl pm-question-loop -am`. The five gate properties `pm.experiment.question`,
+  `pm.experiment.reaggregate`, `pm.experiment.answer-audit`, `pm.experiment.relocate` and `pm.experiment.smoke` are empty
+  in the POM of the module, so no build and no CI check starts a harness; `MeasurementGateTest` proves it. The build
+  stages `pm-exec.jar` in `target/pm-exec-lib`, where the driver looks for it.
+* Coverage: `./mvnw verify -Pcoverage`. The classes of the measurement are copied from the test classes into the classes
+  directory the JaCoCo check reads, so the bar of 80 % holds for them; `QuestionLoopMeasurement.Session`, which drives a
+  live harness, is the one named exclusion.
+* The control of the enforcer rule `question-loop`: `QuestionLoopBuildGuardsIT` builds the two fixture projects below
+  `src/guard-controls/` in the `verify` phase.
+* A measured run, with the operator's harness logins and the corpus cache that `./mvnw verify -Pcorpus` writes to
+  `pm-corpus-sources/target/corpus-cache` of this checkout: set the gate property of what to run, for example
+  `./mvnw test -pl pm-question-loop -am -Dtest=QuestionLoopMeasurement -Dsurefire.failIfNoSpecifiedTests=false
+  -Dpm.experiment.question=Q1`; the developer guide has the commands of the smoke check and of a run.
+
+== Developer Documentation
+
+* link:doc/developer/question-loop-measurement.adoc[The Question-Loop Measurement]
+
+== ADRs
+
+The decision that places the measurement here is link:../doc/adr/002-the-question-loop-measurement-in-the-verification-repository.adoc[ADR 002 of the repository].
