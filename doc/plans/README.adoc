@@ -15,4 +15,9 @@ The status of a package is `open`, `blocked`, `done` or `dropped`; a `dropped` r
 [cols="3,4,1,3,2",options="header"]
 |===
 |Package |Deliverable |Status |Depends on |Serves
+|link:one-schema-native-and-source-readmes.adoc[`one-schema-native-and-source-readmes`]
+|The item schema once, in `pm-core`, with no copy here; the git tests of `pm-mcp-core` independent of the machine's git configuration; the enforcer rule `corpus-sources` with its control; a README for `corpus/sources/` and for each source; the corpus proven in the native binary of `plan-marshall-mcp`
+|`open`
+|nothing
+|the corpus and its import
 |===

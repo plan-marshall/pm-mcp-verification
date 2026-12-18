@@ -1,0 +1,109 @@
+= One item schema, the corpus in the native binary, and the documentation of the sources
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-verification`] » `one-schema-native-and-source-readmes`
+
+[horizontal]
+Roadmap item:: none: the follow-up of moving the corpus into `pm-corpus` of `pm-mcp-core` and the import into this
+repository
+Where:: `pm-mcp-core` (pm-core, pm-corpus, pm-provider-git); this repository (pm-corpus-sources, `corpus/`); `plan-marshall-mcp`
+(pm-mcp-server, the native build); `plan-marshall-documentation`
+Status, milestone and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+Each step is one pull request in the repository it names, worked in the order given, each on the `main` of the step
+before. The project skill `traced-implementation` applies to the steps in `pm-mcp-core` and `plan-marshall-mcp`.
+
+== Step 1: `pm-mcp-core`, the item schema in one place
+
+Today the item schema `verification-item.schema.json` exists twice: in `pm-corpus` (`corpus/schema/`) and as a copy in
+this repository (`corpus/schema/`). Both consumers, `pm-corpus` and `pm-corpus-sources`, already depend on `pm-core`,
+which holds the validator `CorpusValidator` and the schema of the imported item beside it. The schema moves there.
+
+. *The schema as a resource of `pm-core`*, beside `imported-item.schema.json` in `core.role.corpus`, byte for byte; its
+  `$id` no longer names the old path in `plan-marshall-mcp`. `pm-corpus` loses `corpus/schema/`.
+  Proof: `git grep -n "verification-item.schema.json"` over the repository finds the one resource and its readers.
+. *`CorpusValidator` reads the schema from its class path*, as it reads the schema of the imported item; the corpus
+  root holds the items and `context/` only. Its Javadoc, `ITEM_SCHEMA` and the refusal "the item schema is missing" go;
+  an item's `$schema` names the schema's `$id`, not a relative path, in every item of `pm-corpus`.
+  Proof: the tests of `CorpusValidator` and the validation test of `pm-corpus` pass, including the negative control
+  (a broken item fails); a test refuses an item whose `$schema` is not the `$id`.
+. *Documents*: the developer guide of the corpus and the `pm-corpus` README; Model Work § Corpus Sources and § Corpus
+  Topics where they name `schema/`; an ADR that records the schema's place and supersedes what said otherwise;
+  `Traceability.adoc`.
+
+== Step 2: `pm-mcp-core`, the git tests independent of the machine's git configuration
+
+Eight tests of `pm-provider-git` fail on a machine whose global git configuration signs commits with SSH
+(`commit.gpgsign=true`, `gpg.format=ssh`): JGit reads the user configuration through `user.home`, finds no signer for
+SSH signatures, and the commit of the fixture fails (`JGitOperationsRangeLogTest` five times,
+`JGitOperationsSnapshotTest` twice, `JGitOperationsTrialMergeTest.crissCrossHistory`). CI passes them because its
+runner signs nothing.
+
+. *The tests read no configuration of the machine*: the fixture repositories of `pm-provider-git` are created and
+  committed with a user and system configuration of the test alone (JGit's `SystemReader` or an equivalent seam of the
+  module), never `~/.gitconfig`; the production code is unchanged.
+  Proof: the module's tests pass with a global configuration that sets `commit.gpgsign=true` and `gpg.format=ssh`, run
+  with `HOME` and `user.home` pointing at such a configuration, and pass in CI.
+
+== Step 3: this repository, no copy, and the sources documented
+
+Depends on step 1 merged and its `SNAPSHOT` deployed.
+
+. *No copy*: delete `corpus/schema/`; `pm-corpus-sources` builds on the `pm-core` of step 1. The generated items name the
+  schema's `$id` in `$schema`. Every place of `pm-corpus-sources` that names `schema/` in the corpus root (code,
+  Javadoc, `README.adoc`, the developer guide § Corpus Layout, the ADRs only where they state the target) follows.
+  Proof: the build is green; `CorpusRootValidationTest` passes; a run of the workflow `corpus-sources` passes against
+  the pinned sets; `git grep -n "corpus/schema\|schema/verification-item"` finds nothing.
+. *No other duplicate*: list every file of this repository that also exists in `pm-mcp-core`, `plan-marshall-mcp` or
+  `plan-marshall-documentation` (same name or same content, `ATTRIBUTION.md` and the manifest and overlay schemas
+  included) and remove each copy or name in the pull request body why it is not one. The project skills under
+  `.claude/skills/` are the pointer copies every code repository carries and stay.
+. *The enforcer rule `corpus-sources` gets its control*, as in `BuildGuardsIT` of `pm-mcp-core`: a fixture module that
+  depends on `pm-workflow` fails the rule with its message, and the repository's build passes it.
+  Proof: the integration test passes, and fails when the rule is removed.
+. *`corpus/sources/README.adoc`*: what the directory is for (the public sets the local verification measures, pinned,
+  never stored, never shipped), its structure (one directory per source with `manifest.json`, `overlay.json` and
+  `README.adoc`; `../ATTRIBUTION.md`), how a run uses it (the import of `pm-corpus-sources`, the workflow
+  `corpus-sources`), and a table of the sources, each linked to its README. Short: a reader finds what is where.
+. *`corpus/sources/<name>/README.adoc` for each source* (`agentabstain`, `humanevalcomm`, `input-bouncer`), focused:
+  ** *Goal*: the question of PM-MCP it answers (for example: does a worker ask where a task is ambiguous and proceed
+     where it is not), the corpus topics and roles it generates items for, and the item counts.
+  ** *Source*: the dataset, its holders, its licence and its pin (linking `manifest.json` and the section of
+     `../../ATTRIBUTION.md`, not repeating them).
+  ** *Selection*: what the overlay takes and why (the rows, the balance, the framing), and what it leaves out.
+  ** *Aspects*: what a reader must know (rows stored in Git LFS, content taken from elsewhere under its own terms, known
+     limits of the set), only where it applies.
+
+   The facts come from the manifests, the overlays, `ATTRIBUTION.md`, the developer guide, and the analyses of the sets
+   in `plan-marshall-documentation`, which is private: the READMEs restate what they need and link no private document.
+   Proof: every source directory has its README; every link resolves in the checkout.
+
+== Step 4: `plan-marshall-mcp`, the corpus in the native binary
+
+Depends on step 1 (`pm-corpus` without `schema/`).
+
+. *Build the native binary* of `pm-mcp-server` with the native profile of the repository, and prove that it holds
+  every file of `pm-corpus`: compare the resources the native build reports as included (its build report, switched on
+  for this build) with the file list of the `pm-corpus` JAR it was built from, and with the schema resource of `pm-core`.
+  Proof: the two lists are equal, recorded in the pull request body with the counts.
+. *A native test that keeps it so*: where the daemon or `pm-e2e` already reads the corpus, a test on the native binary
+  reads every item; where nothing reads it yet, a native integration test in `pm-e2e` that fails when a file of
+  `pm-corpus` is missing from the binary, by the means the module already uses for its catalogue test
+  (link:../../../plan-marshall-documentation/doc/implementation-watch/module-structure.adoc#PM-WATCH-MOD-9[PM-WATCH-MOD-9]).
+  Proof: the test passes on the native binary and fails with `corpus/**` removed from
+  `quarkus.native.resources.includes`.
+
+== Step 5: `plan-marshall-documentation`, the documents
+
+Depends on steps 3 and 4.
+
+. Module Structure and the other documents that name the schema's place or the corpus layout follow steps 1 and 2.
+. The open question `corpus-schema-copies` is removed, with every link to it.
+  Proof: `trace.py` reports no new broken link.
+
+== Step 6: the local checkouts
+
+When steps 1 to 5 are merged: every checkout beside this one (`pm-mcp-core`, `plan-marshall-mcp`,
+`plan-marshall-documentation`, `pm-mcp-verification`) is on `main`, pulled, with the branches of this package deleted
+locally and on the remote, and no worktree of this package left. A last pull request of this repository sets this
+package's row to `done` and deletes this file.
