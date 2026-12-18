@@ -81,6 +81,6 @@ Further alternatives are not recorded.
 
 == Source
 
-* Work package link:../plans/question-loop-measurement-here.adoc[`question-loop-measurement-here`]
+* Work package `question-loop-measurement-here` (done; its file is deleted, its row stays in the work-package index)
 * ADR 001 of this repository
 * Developer documentation: link:../../pm-question-loop/doc/developer/question-loop-measurement.adoc[`question-loop-measurement.adoc`]
