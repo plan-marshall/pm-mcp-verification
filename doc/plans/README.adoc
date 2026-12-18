@@ -15,9 +15,9 @@ The status of a package is `open`, `blocked`, `done` or `dropped`; a `dropped` r
 [cols="3,4,1,3,2",options="header"]
 |===
 |Package |Deliverable |Status |Depends on |Serves
-|link:no-copy-native-ci-and-safe-removals.adoc[`no-copy-native-ci-and-safe-removals`]
+|`no-copy-native-ci-and-safe-removals`
 |An upstream removal in three pull requests so that no `main` stops compiling; `NonLatinDigits` published by the tests JAR of `pm-core` and its copy here deleted; the native binary of `plan-marshall-mcp` built in CI with `NativeCorpusIT`
-|`open`
+|`done`
 |nothing
 |the corpus and its import
 |`one-schema-native-and-source-readmes`
