@@ -1,0 +1,74 @@
+= No test helper twice, the native binary built in CI, and an upstream removal that never breaks a consumer
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-verification`] » `no-copy-native-ci-and-safe-removals`
+
+[horizontal]
+Roadmap item:: none: the three findings left by `one-schema-native-and-source-readmes`
+Where:: `pm-mcp-core` (pm-core, its tests JAR); this repository (pm-corpus-sources); `plan-marshall-mcp` (a workflow,
+pm-e2e); `plan-marshall-documentation` (Project Setup)
+Status, milestone and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+Each step is one pull request in the repository it names, worked in the order given. Every step that changes a public
+member another repository uses follows the rule of step 1 from the moment it is merged. The project skill
+`traced-implementation` applies to the steps in `pm-mcp-core` and `plan-marshall-mcp`.
+
+== Step 1: `plan-marshall-documentation`, an upstream removal never breaks a consumer
+
+Between the item schema's move into `pm-core` and the following steps, `main` of `pm-mcp-verification` and of
+`plan-marshall-mcp` did not compile for hours, because their tests used the removed `CorpusValidator.ITEM_SCHEMA`.
+link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_how_the_repositories_depend_on_each_other_in_practice[Project
+Setup § How the Repositories Depend on Each Other in Practice] allows such a window of minutes for "a change that
+breaks a consumer"; a plan of several steps kept it open for hours.
+
+. *The rule becomes expand, switch, contract*, with no window in which a `main` does not compile: a member, type or
+  resource that another repository uses is removed, renamed or moved in three pull requests: the upstream one adds the
+  new beside the old, each consumer switches to the new, and a last upstream one removes the old. Before an upstream
+  pull request removes or changes a public member, its author searches every sibling checkout for the member
+  (`git grep`, the test sources included) and names the consumers in the pull request body. The two-pull-request form
+  with its window stays only for a changed contract that cannot exist twice, with the reason in the pull request body.
+. *The project skills follow*: `traced-implementation` names the rule where it plans the pull requests of a slice and
+  links Project Setup rather than restating it.
+  Proof: Project Setup states the rule once; `trace.py` reports no new broken link.
+
+== Step 2: `pm-mcp-core`, `NonLatinDigits` in the tests JAR of `pm-core`
+
+The test helper `NonLatinDigits` exists in `pm-core` (`core.role.corpus`, test sources) and as a copy in
+`pm-corpus-sources` of this repository, because the tests JAR of `pm-core` publishes only the classes its `includes`
+name.
+
+. *The tests JAR publishes it*: `pm-core/pom.xml` includes the class in the `test-jar` execution, beside
+  `SchemaResource` and `SchemaValidation`; nothing else changes, so no consumer breaks.
+  Proof: the deployed tests JAR holds `de/planmarshall/core/role/corpus/NonLatinDigits.class`; the build is green.
+
+== Step 3: this repository, the copy deleted
+
+Depends on step 2 merged and its `SNAPSHOT` deployed.
+
+. *Delete `pm-corpus-sources/src/test/java/de/planmarshall/corpus/sources/NonLatinDigits.java`*; its tests use the
+  class of the `pm-core` tests JAR.
+  Proof: the build is green; no class of this repository has the same name and content as one of `pm-mcp-core`
+  (checked over both source trees and named in the pull request body).
+
+== Step 4: `plan-marshall-mcp`, the native binary built in CI
+
+No workflow of `plan-marshall-mcp` builds the native binary, so `NativeCorpusIT`, which proves that the binary holds
+every file of `pm-corpus` and the item schema of `pm-core`, is skipped in CI and runs only when someone builds with
+`-Pnative` locally.
+
+. *A workflow that builds the native binary* of `pm-mcp-server` with the native profile on Linux and runs the
+  integration tests that need it (`NativeCorpusIT` among them) on the binary: on every push to `main`, weekly, and by
+  hand; not in the merge queue, because the build is long. A failed run is reported on the commit it built.
+  The workflow uses the reusable workflows of `cuioss-organization` where they offer a native build, and otherwise a
+  workflow of its own with the GraalVM version the native profile names, its actions pinned by full commit SHA.
+  Proof: a run on the branch (`workflow_dispatch`) builds the binary and `NativeCorpusIT` passes, not skipped; with
+  `corpus/**` removed from `quarkus.native.resources.includes` in a throwaway commit, the run fails.
+. *`CLAUDE.md` of `plan-marshall-mcp`* names the workflow, when it runs and where its result is read; it is not a
+  required check, so the table of required checks in Project Setup stays as it is.
+
+== Step 5: the local checkouts
+
+When steps 1 to 4 are merged: every checkout beside this one (`pm-mcp-core`, `plan-marshall-mcp`,
+`plan-marshall-documentation`, `pm-mcp-verification`) is on `main` and pulled, with the branches of this package
+deleted locally and on the remote and no worktree of this package left. A last pull request of this repository sets
+this package's row to `done` and deletes this file.
