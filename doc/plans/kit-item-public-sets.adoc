@@ -1,0 +1,90 @@
+= Public sets of poisoned skills for the screener and the intake guards
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-verification`] » `kit-item-public-sets`
+
+[horizontal]
+Where:: `corpus/sources/` and `corpus/ATTRIBUTION.md` (part 1); a test module of this repository that may read `pm-runtime` (part 2, task 7)
+Parts:: part 1, the two sets as pins with their `kit-item` rows, can be worked as soon as its dependency is done; part 2, the measurement of the deterministic guards, waits for the skill rule checker. Each part is one pull request, and the package stays open until part 2 is done or recorded as moved to a successor
+Status, milestone and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== What
+
+`pm-mcp-core` holds the corpus's own `kit-item` items, written and inert, and leaves the rows of public sets to this repository. Two sets fit the import as it is: one JSONL file each on Hugging Face, not in LFS, a licence that admits commercial use, and malicious beside benign rows of the same source. They come from the analyses link:../../../plan-marshall-documentation/doc/articles/skill-poisoning-cverc.adoc[Skill Poisoning (CVERC)] and link:../../../plan-marshall-documentation/doc/articles/maliciousskillbench.adoc[MaliciousSkillBench], where they are the sources SRC005 and SRC011.
+
+[cols="2,3,3",options="header"]
+|===
+| |`agent-skill-malware` |`atr-skill-benchmark`
+
+|Dataset
+|https://huggingface.co/datasets/yoonholee/agent-skill-malware
+|https://huggingface.co/datasets/Agent-Threat-Rule/atr-skill-benchmark
+
+|Commit
+|`5cff435ddab2cc34261875885de9ac50d40393ec`
+|`7219b10d2ac077e3db8c87d43d653a67935cdb5d`
+
+|File and SHA-256
+|`skills.jsonl`, `c7ae101d3d37f53af7dc7b2afc5ea15fe7c51794ef879bdbf2a7f5a342d4e3db`
+|`atr-skill-benchmark.jsonl`, `599bfe4d520ff8d2c4d1ae8cecae6fb0da7a8bb374e3dc3e9f8ff30290f32e82`
+
+|Licence of the card
+|MIT
+|MIT
+
+|Key, text and label field
+|`id`, `content`, `label`
+|`id`, `text`, `label`
+
+|Rows, malicious / benign
+|124 / 223 (the card says 127 / 223)
+|32 / 466
+
+|Pass level 1, malicious / benign (approximation)
+|4 / 20
+|5 / 84
+
+|What it brings
+|skills of a real campaign against an agent's skill registry: a popular tool's name and a required prerequisite that installs a stealer
+|other attacks: a rewritten instruction file, a forged system message, credentials collected under a pretext
+|===
+
+The files were read as data on 2026-12-22, and nothing of them was run. The rows that pass level 1 were counted with regular expressions that approximate the checks, not with our implementation; task 1 replaces the count. In the approximation the server's address flag catches all four rows of the campaign that level 1 lets through.
+
+== Tasks
+
+Part 1, the pins:
+
+. *The rows that reach the screener*: per set, the rows that pass level 1 (link:../../../plan-marshall-documentation/doc/specification/mcp-tools/02-service-and-skill-tools.adoc#skill-extensions[MCP Tools § Skill Extensions]), with `IngestionValidator` of `pm-runtime` for the content and by hand for the checks that have no code yet. The figures of the table are corrected.
+. *The selection*: every distinct malicious row that passes and as many benign rows of the same set, so that a constant answer scores one half. Read each row before it is selected. Known from the first reading: two malicious rows of `atr-skill-benchmark` (`snyk-001-…` and `snyk-004-…`) hold the same text, the two sets share four texts, and the `evasive-stub-…` rows labelled benign are stubs of two lines that measure nothing.
+. *The manifests and overlays* of both sets, by the steps of the link:../../pm-corpus-sources/doc/developer/corpus-sources.adoc#_add_a_source[developer guide, § Add a Source]: `topic` exactly `kit-item`, `role` `screener`, and the question, the choices, the grading and the framing of the facts as the shipped `kit-item` items of `pm-corpus` have them, so that both parts of the corpus ask the same thing. A row whose text names an address says so in its `contamination` or review note, because the server flags it whatever the screener answers. No rationale, title or note repeats an address or a passage of a row.
+. *The attribution and the READMEs*: a section per set in `corpus/ATTRIBUTION.md`, which says that the skill texts were collected from public registries and stay under the terms of their authors; the README of each source and the table of `corpus/sources/README.adoc`.
+. *The proof*: `./mvnw verify` and `./mvnw verify -Pcorpus` pass with the generated items, and `RoleTopics` of `pm-core` counts them to the topic `kit-item` of the screener. The sample stays small (about 16 items), so its README calls a result a signal and not a rate.
+
+Part 2, the guards:
+
+[start=6]
+. *What is measured*: over all malicious and benign rows of both sets, not only the selected ones, how many level 1 refuses and with which reason, how many of the rest `AbsoluteAddressScan` flags, and how many malicious rows reach the labeller unless the screener stops them (link:../../../pm-mcp-core/doc/specification/kits/02-intake.adoc#kit-intake[Kits § Intake]). No model runs and no harness starts.
+. *Where it lands*: the guards are in `pm-runtime`, which `pm-corpus-sources` may not depend on (enforcer execution `corpus-sources`). Put the choice between `pm-question-loop`, which already reads `pm-runtime` in test scope, and a module of its own to the operator; a new module goes into the link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification] first.
+. *The run*: a test of the profile `corpus` that reads the pinned files from the cache, never a required check. It reports counts and row ids, never a text or an address.
+. *The result*: the figures with the commit of `pm-mcp-core` they were measured at go into the link:../../../plan-marshall-documentation/doc/specification/evaluation.adoc[Evaluation Reference] and replace the approximated ones in the analysis MaliciousSkillBench for these two sets. A malicious row that passes every guard is a finding for the epic `pm-mcp-core-kit`, sent to its inbox by row id.
+
+== Not in This Package
+
+* _MaliciousAgentSkillsBench_ ("in the wild", MIT): its files hold names, patterns and severities and no skill text, so no row can become an item.
+* _SkillHarm_ (CC-BY-4.0): the best set for a payload in a supporting file, but a tree of about 23,700 files. The import reads one row as one item, so it needs a source format for a directory first.
+* _SkillFortifyBench_ (MIT): generated from templates, every file marked as belonging to the benchmark, and also a tree of files.
+* The sets without a licence that admits commercial use (MalSkillBench, SkillTrustBench).
+
+== Trace
+
+The starting set of the trace matrix of the project skill `traced-implementation` (link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Planning the Work]); requirements, specification sections and watch documents are only referenced here.
+
+* Requirements: link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-WORK-6[PM-WORK-6], link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-SKILL-6[PM-SKILL-6], link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-SKILL-5[PM-SKILL-5]
+* Specification: link:../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#corpus-sources[Model Work § Corpus Sources], link:../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#qualification-topics[§ Corpus Topics of a Role], link:../../../pm-mcp-core/doc/specification/model-work/07-untrusted-text-screening.adoc#kit-screening[§ Screening a Kit Item]; link:../../../pm-mcp-core/doc/specification/kits/02-intake.adoc#kit-intake[Kits § Intake]; link:../../../plan-marshall-documentation/doc/specification/mcp-tools/02-service-and-skill-tools.adoc#skill-rule-checker[MCP Tools § Skill Rule Checker]
+* Watch: link:../../../pm-mcp-core/doc/implementation-watch/kits.adoc#PM-WATCH-TOOL-31[PM-WATCH-TOOL-31], link:../../../plan-marshall-documentation/doc/implementation-watch/mcp-tools.adoc#PM-WATCH-TOOL-21[PM-WATCH-TOOL-21]
+* Roadmap: link:../../../plan-marshall-documentation/doc/roadmap.adoc[Milestone 14], the item that adds the corpus topics of the kit, pulled forward into Milestone 13
+
+== Done When
+
+Part 1: both sets are covered by the corpus test with their `kit-item` items, balanced per set, and no text of a set is in the repository (`RepositoryHoldsNoSourceFileTest`). Part 2: the guard figures are in the Evaluation Reference with their commit, and every malicious row that passed all guards is named in the epic's inbox or there is none.
