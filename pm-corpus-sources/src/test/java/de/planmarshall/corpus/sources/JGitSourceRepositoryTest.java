@@ -325,7 +325,7 @@ class JGitSourceRepositoryTest {
                 () -> assertEquals(SourceFetch.Outcome.PIN_MISSING, fetch.outcome(),
                         "a path absent at the pin is a missing pin"),
                 // the detail is the git outcome and the manifest's repository URL
-                () -> assertTrue(fetch.detail().startsWith("not_found of https://github.com/example/beta"),
+                () -> assertTrue(fetch.detail().startsWith("path_not_found of https://github.com/example/beta"),
                         "the detail names the outcome and repository"));
     }
 

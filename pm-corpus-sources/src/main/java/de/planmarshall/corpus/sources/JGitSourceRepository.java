@@ -29,8 +29,9 @@ import java.util.function.Function;
  * Each source has its bare cache repository {@code <cache root>/repositories/<name>.git}. The pinned commit is fetched
  * from the source's repository, admitted by a {@link RemotePolicy} of its HTTPS origin alone, without credential.
  * The outcomes map onto those of the fetch: {@link GitOutcome#OK} is {@link SourceFetch.Outcome#FETCHED},
- * {@link GitOutcome#NOT_FOUND} (an unknown commit or path, and the abbreviated id the contract never widens) and
- * {@link GitOutcome#UNSERVED} (a remote that does not serve the pin) are {@link SourceFetch.Outcome#PIN_MISSING},
+ * {@link GitOutcome#NOT_FOUND} (an unknown commit, and the abbreviated id the contract never widens),
+ * {@link GitOutcome#PATH_NOT_FOUND} (a path that is no file at the pin) and {@link GitOutcome#UNSERVED} (a remote
+ * that does not serve the pin) are {@link SourceFetch.Outcome#PIN_MISSING},
  * and {@link GitOutcome#FAILED}, {@link GitOutcome#REFUSED_BY_POLICY}, {@link GitOutcome#UNREACHABLE},
  * {@link GitOutcome#CREDENTIALS_INVALID} and every other outcome are {@link SourceFetch.Outcome#UNREACHABLE}, each
  * with its detail.
@@ -135,7 +136,7 @@ public final class JGitSourceRepository implements SourceRepository {
         var detail = "%s of %s: %s".formatted(Objects.requireNonNull(result.outcome()).name().toLowerCase(Locale.ROOT),
                 manifest.repository(), result.detail());
         return switch (result.outcome()) {
-            case NOT_FOUND, UNSERVED -> SourceFetch.pinMissing(detail);
+            case NOT_FOUND, PATH_NOT_FOUND, UNSERVED -> SourceFetch.pinMissing(detail);
             default -> SourceFetch.unreachable(detail);
         };
     }

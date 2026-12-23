@@ -532,7 +532,7 @@ class QuestionStubTest {
                 assertEquals(1, response.path("id").asInt());
             } finally {
                 process.destroy();
-                process.waitFor(10, TimeUnit.SECONDS);
+                process.waitFor(Duration.ofSeconds(10));
             }
             var events = Files.readString(stub.events());
             var relayLog = Files.readString(log);
