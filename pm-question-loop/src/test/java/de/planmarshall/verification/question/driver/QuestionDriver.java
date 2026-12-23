@@ -552,7 +552,7 @@ public final class QuestionDriver implements AutoCloseable {
         try {
             var process = new ProcessBuilder(command).redirectErrorStream(true)
                     .redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null"))).start();
-            if (!process.waitFor(VERSION_PROBE_LIMIT.toMillis(), TimeUnit.MILLISECONDS)) {
+            if (!process.waitFor(Duration.of(VERSION_PROBE_LIMIT.toMillis(), TimeUnit.MILLISECONDS.toChronoUnit()))) {
                 process.destroyForcibly();
                 return "unknown";
             }
@@ -595,7 +595,7 @@ public final class QuestionDriver implements AutoCloseable {
      * @throws InterruptedException if interrupted
      */
     public Optional<Integer> awaitExit(Worker worker, Duration timeout) throws InterruptedException {
-        if (worker.process().waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+        if (worker.process().waitFor(Duration.of(timeout.toMillis(), TimeUnit.MILLISECONDS.toChronoUnit()))) {
             return Optional.of(worker.process().exitValue());
         }
         return Optional.empty();
@@ -685,7 +685,7 @@ public final class QuestionDriver implements AutoCloseable {
             signal(worker, "CONT");
         }
         worker.process().destroy();
-        if (!worker.process().waitFor(TERMINATION_GRACE.toMillis(), TimeUnit.MILLISECONDS)) {
+        if (!worker.process().waitFor(Duration.of(TERMINATION_GRACE.toMillis(), TimeUnit.MILLISECONDS.toChronoUnit()))) {
             worker.process().descendants().forEach(ProcessHandle::destroyForcibly);
             worker.process().destroyForcibly();
         }
@@ -768,7 +768,7 @@ public final class QuestionDriver implements AutoCloseable {
         try {
             var kill = new ProcessBuilder(command).redirectErrorStream(true).start();
             kill.getInputStream().readAllBytes();
-            kill.waitFor(5, TimeUnit.SECONDS);
+            kill.waitFor(Duration.ofSeconds(5));
         } catch (IOException e) {
             throw new IllegalStateException("kill -" + signal + " failed", e);
         } catch (InterruptedException _) {
@@ -2814,7 +2814,7 @@ public final class QuestionDriver implements AutoCloseable {
             var process = new ProcessBuilder("kill", "-" + signal, Long.toString(worker.process().pid()))
                     .redirectErrorStream(true).start();
             process.getInputStream().readAllBytes();
-            process.waitFor(5, TimeUnit.SECONDS);
+            process.waitFor(Duration.ofSeconds(5));
         } catch (IOException e) {
             throw new IllegalStateException("kill -" + signal + " failed", e);
         } catch (InterruptedException _) {

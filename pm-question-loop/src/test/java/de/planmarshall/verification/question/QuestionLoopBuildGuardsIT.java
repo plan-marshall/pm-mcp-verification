@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -89,10 +89,10 @@ class QuestionLoopBuildGuardsIT {
                 root.resolve(".mvn/settings.xml").toString(), "-f", pom.toString(), "validate");
         var process = new ProcessBuilder(command).directory(pom.getParent().toFile()).redirectErrorStream(true)
                 .redirectOutput(log.toFile()).start();
-        if (!process.waitFor(5, TimeUnit.MINUTES)) {
+        if (!process.waitFor(Duration.ofMinutes(5))) {
             // mvnw is a script and Maven its child: both are ended, and the log is read when they are gone
             process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly().waitFor(30, TimeUnit.SECONDS);
+            process.destroyForcibly().waitFor(Duration.ofSeconds(30));
             var report = "the build of the fixture did not end:\n" + Files.readString(log);
             fail(report);
         }
