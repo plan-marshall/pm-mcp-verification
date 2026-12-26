@@ -47,6 +47,8 @@
     </issueManagement>
 
     <properties>
+        <!-- OpenSSF Scorecard finds the SonarCloud analysis only by this entry in the own pom -->
+        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <!-- The repository of this POM: the parent's enforcer rule fails without it. Nothing of this repository is
              deployed (.github/project.yml: no snapshot deploy), so the deployment target it names is never used. -->
         <pm.repository>pm-mcp-verification</pm.repository>
